@@ -1,5 +1,7 @@
+
 package com.example.task_management_api.dto;
 
+import com.example.task_management_api.model.TaskStatus;
 import jakarta.validation.constraints.*;
 
 // Contains the task details accepted by the API
@@ -13,22 +15,19 @@ public class TaskRequestDTO {
     private String description;
 
     // Ensures that the task has one of the supported statuses
-    @NotBlank(message = "Task status is required")
-    @Pattern(
-            regexp = "PENDING|IN_PROGRESS|COMPLETED",
-            message = "Status must be PENDING, IN_PROGRESS, or COMPLETED"
-    )
-    private String status;
+    @NotNull(message = "Task status is required")
+    private TaskStatus status;
 
     @Min(value = 1, message = "User ID must be greater than 0")
     private int userId;
 
-    public TaskRequestDTO(String title, String description, String status, int userId) {
+    public TaskRequestDTO(String title, String description, TaskStatus status, int userId) {
         this.title = title;
         this.description = description;
         this.status = status;
         this.userId = userId;
     }
+
     // Creates an empty TaskRequestDTO object (For Jackson)
     public TaskRequestDTO() {
     }
@@ -49,11 +48,11 @@ public class TaskRequestDTO {
         this.description = description;
     }
 
-    public String getStatus() {
+    public TaskStatus getStatus() {
         return status;
     }
 
-    public void setStatus(String status) {
+    public void setStatus(TaskStatus status) {
         this.status = status;
     }
 
