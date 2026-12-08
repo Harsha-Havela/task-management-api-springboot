@@ -25,31 +25,34 @@ Data is stored temporarily using in-memory nested HashMap repositories. Each use
 task-management-api
 │
 ├── src
-│   ├── main
-│   │   ├── java/com/example/task_management_api
-│   │   │   ├── controller
-│   │   │   ├── dto
-│   │   │   ├── exception
-│   │   │   ├── mapper
-│   │   │   ├── model
-│   │   │   ├── repository
-│   │   │   ├── service
-│   │   │   └── TaskManagementApiApplication.java
-│   │   │
-│   │   └── resources
-│   │       └── application.properties
-│   │
-│   └── test
-│       └── java/com/example/task_management_api
+│   └── main
+│       ├── java/com/example/task_management_api
+│       │   ├── controller
+│       │   ├── dto
+│       │   ├── exception
+│       │   ├── mapper
+│       │   ├── model
+│       │   ├── repository
+│       │   ├── service
+│       │   └── TaskManagementApiApplication.java
+│       │
+│       └── resources
+│           └── application.properties
 │
-├── .env
+├── docs
+│   └── API_Scenarios.md
+│
 ├── .gitignore
+├── README.md
 └── pom.xml
 ```
+
+**Note:** Automated test files and the actual `.env` file are maintained locally and are not included in the Git repository.
 
 ## 4. Features
 
 ### User Management
+
 - Create, retrieve, update, and delete users.
 - Retrieve a user by ID.
 - Update user profile details.
@@ -57,6 +60,7 @@ task-management-api
 - Prevent duplicate email addresses.
 
 ### Task Management
+
 - Create, retrieve, update, and delete tasks.
 - Assign tasks only to existing users.
 - Retrieve tasks by user ID.
@@ -67,6 +71,7 @@ task-management-api
 - Prevent deletion of users who still have assigned tasks.
 
 ### Validation and Security
+
 - Validate incoming request data.
 - Handle exceptions centrally.
 - Hash passwords using BCrypt.
@@ -76,28 +81,44 @@ task-management-api
 
 **Base URL:** `http://localhost:8080`
 
+The following APIs are implemented in the application.
+
 ### User APIs
 
-| Method | Endpoint | Description |
-|---|---|---|
-| POST | `/api/users` | Create a user |
-| GET | `/api/users` | Retrieve all users |
-| GET | `/api/users/{id}` | Retrieve a user by ID |
-| PUT | `/api/users/{id}` | Update user profile details |
-| PUT | `/api/users/{id}/change-password` | Change user password |
-| DELETE | `/api/users/{id}` | Delete a user |
+```text
++--------+--------------------------------------+--------------------------------+
+| METHOD | ENDPOINT                             | DESCRIPTION                    |
++--------+--------------------------------------+--------------------------------+
+| POST   | /api/users                           | Create a user                  |
+| GET    | /api/users                           | Retrieve all users             |
+| GET    | /api/users/{id}                      | Retrieve a user by ID          |
+| PUT    | /api/users/{id}                      | Update user profile details    |
+| PUT    | /api/users/{id}/change-password      | Change user password           |
+| DELETE | /api/users/{id}                      | Delete a user                  |
++--------+--------------------------------------+--------------------------------+
+```
 
 ### Task APIs
 
-| Method | Endpoint | Description |
-|---|---|---|
-| POST | `/api/tasks` | Create a task |
-| GET | `/api/tasks` | Retrieve all tasks grouped by user ID |
-| GET | `/api/users/{userId}/tasks/{taskId}` | Retrieve a specific task |
-| PUT | `/api/users/{userId}/tasks/{taskId}` | Update a task |
-| DELETE | `/api/users/{userId}/tasks/{taskId}` | Delete a task |
-| GET | `/api/tasks/status/{status}` | Retrieve tasks by status |
-| GET | `/api/tasks/user/{userId}` | Retrieve tasks by user ID |
+```text
++--------+----------------------------------------------+--------------------------------+
+| METHOD | ENDPOINT                                     | DESCRIPTION                    |
++--------+----------------------------------------------+--------------------------------+
+| POST   | /api/tasks                                   | Create a task                  |
+| GET    | /api/tasks                                   | Retrieve all tasks grouped     |
+|        |                                              | by user ID                     |
+| GET    | /api/users/{userId}/tasks/{taskId}           | Retrieve a specific task       |
+| PUT    | /api/users/{userId}/tasks/{taskId}           | Update a task                  |
+| DELETE | /api/users/{userId}/tasks/{taskId}           | Delete a task                  |
+| GET    | /api/tasks/status/{status}                   | Retrieve tasks by status       |
+| GET    | /api/tasks/user/{userId}                     | Retrieve tasks by user ID      |
++--------+----------------------------------------------+--------------------------------+
+```
+
+**Total APIs: 13**
+
+- User APIs: 6
+- Task APIs: 7
 
 ## 6. Task Status Values
 
@@ -109,13 +130,15 @@ The API supports the following task statuses:
 
 Only these predefined status values are accepted.
 
-## 7. Sample Requests
+## 7. Sample Requests and Responses
 
 ### Create User
 
-**Method:** POST
+**Method:** `POST`
 
 **Endpoint:** `/api/users`
+
+**Request Body:**
 
 ```json
 {
@@ -139,9 +162,11 @@ The response contains only safe user details. The password is never returned.
 
 ### Create Task
 
-**Method:** POST
+**Method:** `POST`
 
 **Endpoint:** `/api/tasks`
+
+**Request Body:**
 
 ```json
 {
@@ -166,13 +191,13 @@ The response contains only safe user details. The password is never returned.
 
 ### Retrieve All Tasks
 
-**Method:** GET
+**Method:** `GET`
 
 **Endpoint:** `/api/tasks`
 
 Tasks are returned in a nested structure grouped by user ID and task ID.
 
-Example response:
+**Example response:**
 
 ```json
 {
@@ -208,9 +233,11 @@ The outer keys represent user IDs, and the inner keys represent task IDs.
 
 ### Change Password
 
-**Method:** PUT
+**Method:** `PUT`
 
 **Endpoint:** `/api/users/1/change-password`
+
+**Request Body:**
 
 ```json
 {
@@ -247,12 +274,12 @@ The application also uses a centralized `GlobalExceptionHandler` to handle excep
 
 | HTTP Status | Description |
 |---|---|
-| 200 OK | Request successful |
-| 201 Created | User successfully created |
-| 400 Bad Request | Invalid request, validation failure, or invalid operation |
-| 404 Not Found | User or task not found |
-| 409 Conflict | Duplicate email or conflicting operation |
-| 500 Internal Server Error | Unexpected server error |
+| `200 OK` | Request successful |
+| `201 Created` | User successfully created |
+| `400 Bad Request` | Invalid request, validation failure, or invalid operation |
+| `404 Not Found` | User or task not found |
+| `409 Conflict` | Duplicate email or conflicting operation |
+| `500 Internal Server Error` | Unexpected server error |
 
 ## 9. Password Security
 
@@ -286,7 +313,7 @@ The structure is organized as follows:
 - Inner key: `taskId`
 - Value: `Task` object
 
-Example:
+**Example:**
 
 ```text
 userTasks
@@ -331,12 +358,16 @@ server.port=${SERVER_PORT}
 
 ### .env
 
+Create a `.env` file in the project root with the following configuration:
+
 ```properties
 SPRING_APPLICATION_NAME=task-management-api
 SERVER_PORT=8080
 ```
 
-The `.env` file is excluded from Git using `.gitignore`.
+The `.env` file is excluded from Git using `.gitignore`. You need to create this file locally after cloning the repository.
+
+**Important:** Do not commit or share actual environment files containing sensitive configuration.
 
 ## 12. How to Run the Application
 
@@ -344,7 +375,7 @@ The `.env` file is excluded from Git using `.gitignore`.
 2. Open the project in IntelliJ IDEA.
 3. Ensure Java 21 is configured.
 4. Load the Maven dependencies.
-5. Ensure the root `.env` file contains the required configuration.
+5. Create the root `.env` file with the required configuration.
 6. Run `TaskManagementApiApplication.java`.
 7. The application starts at:
 
@@ -356,12 +387,17 @@ Use Postman to test the API endpoints.
 
 ## 13. Testing
 
-The application includes automated tests using JUnit and Mockito and can be tested manually using Postman.
+The application can be verified using automated tests during local development and manually through Postman.
 
 ### Automated Testing
+
+Local development testing uses:
+
 - JUnit for test execution.
 - Mockito for mocking dependencies.
 - Controller and service layer testing.
+
+**Note:** Automated test source files are maintained locally and are not included in the Git repository.
 
 ### Postman Testing
 
@@ -377,9 +413,7 @@ Postman scenarios cover:
 - Nested HashMap task ID behavior.
 - Password response security.
 
-The Postman test checklist contains 52 planned scenarios.
-
-**Testing status:** Run the complete automated test suite and Postman scenarios against the final implementation before reporting the final passing test counts.
+The Postman test checklist contains 52 planned scenarios. Refer to `docs/API_Scenarios.md` for the documented API scenarios.
 
 ## 14. Future Improvements
 
