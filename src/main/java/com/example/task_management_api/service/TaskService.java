@@ -3,6 +3,7 @@ package com.example.task_management_api.service;
 
 import com.example.task_management_api.exception.ResourceNotFoundException;
 import com.example.task_management_api.model.Task;
+import com.example.task_management_api.model.TaskStatus;
 import com.example.task_management_api.repository.TaskRepository;
 import com.example.task_management_api.repository.UserRepository;
 import org.springframework.stereotype.Service;
@@ -57,14 +58,7 @@ public class TaskService {
     }
 
     // Retrieves tasks filtered by a valid status
-    public List<Task> getTasksByStatus(String status) {
-
-        if (!status.matches("PENDING|IN_PROGRESS|COMPLETED")) {
-            throw new IllegalArgumentException(
-                    "Status must be PENDING, IN_PROGRESS, or COMPLETED"
-            );
-        }
-
+    public List<Task> getTasksByStatus(TaskStatus status) {
         return taskRepository.findByStatus(status);
     }
 
@@ -100,7 +94,7 @@ public class TaskService {
     }
 
     // Deletes a task after checking whether the user and task exist
-    public boolean deleteTask(int userId, int taskId) {
+    public void deleteTask(int userId, int taskId) {
 
         // Check whether the user is registered
         if (userRepository.findById(userId) == null) {
@@ -114,6 +108,6 @@ public class TaskService {
             throw new ResourceNotFoundException("Task not found");
         }
 
-        return taskRepository.deleteById(userId, taskId);
+        taskRepository.deleteById(userId, taskId);
     }
 }

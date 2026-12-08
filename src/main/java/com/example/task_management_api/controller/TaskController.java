@@ -5,8 +5,10 @@ import com.example.task_management_api.dto.TaskRequestDTO;
 import com.example.task_management_api.dto.TaskResponseDTO;
 import com.example.task_management_api.mapper.TaskMapper;
 import com.example.task_management_api.model.Task;
+import com.example.task_management_api.model.TaskStatus;
 import com.example.task_management_api.service.TaskService;
 import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -16,6 +18,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api")
 public class TaskController {
+
 
     private final TaskService taskService;
     private final TaskMapper taskMapper;
@@ -62,7 +65,7 @@ public class TaskController {
 
     // Retrieves tasks by status
     @GetMapping("/tasks/status/{status}")
-    public List<TaskResponseDTO> getTasksByStatus(@PathVariable String status) {
+    public List<TaskResponseDTO> getTasksByStatus(@PathVariable TaskStatus status) {
 
         return taskService.getTasksByStatus(status)
                 .stream()
@@ -102,9 +105,12 @@ public class TaskController {
 
     // Deletes a task using userId and taskId
     @DeleteMapping("/users/{userId}/tasks/{taskId}")
-    public boolean deleteTask(
+    public ResponseEntity<Void> deleteTask(
             @PathVariable int userId,
             @PathVariable int taskId) {
-        return taskService.deleteTask(userId, taskId);
+
+        taskService.deleteTask(userId, taskId);
+
+        return ResponseEntity.noContent().build();
     }
 }

@@ -1,13 +1,14 @@
+
 package com.example.task_management_api.model;
 
 public class Task {
     private int id;
     private String title;
     private String description;
-    private String status;
+    private TaskStatus status;
     private int userId;
 
-    public Task(int id, String title, String description, String status, int userId) {
+    public Task(int id, String title, String description, TaskStatus status, int userId) {
         this.id = id;
         this.title = title;
         this.description = description;
@@ -39,11 +40,11 @@ public class Task {
         this.description = description;
     }
 
-    public String getStatus() {
+    public TaskStatus getStatus() {
         return status;
     }
 
-    public void setStatus(String status) {
+    public void setStatus(TaskStatus status) {
         this.status = status;
     }
 
@@ -54,5 +55,4 @@ public class Task {
     public void setUserId(int userId) {
         this.userId = userId;
     }
-
 }

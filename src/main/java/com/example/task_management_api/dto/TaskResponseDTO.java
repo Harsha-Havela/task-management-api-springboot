@@ -1,4 +1,7 @@
+
 package com.example.task_management_api.dto;
+
+import com.example.task_management_api.model.TaskStatus;
 
 // Contains task details returned by the API
 public class TaskResponseDTO {
@@ -6,10 +9,10 @@ public class TaskResponseDTO {
     private int id;
     private String title;
     private String description;
-    private String status;
+    private TaskStatus status;
     private int userId;
 
-    public TaskResponseDTO(int id, String title, String description, String status, int userId) {
+    public TaskResponseDTO(int id, String title, String description, TaskStatus status, int userId) {
         this.id = id;
         this.title = title;
         this.description = description;
@@ -29,7 +32,7 @@ public class TaskResponseDTO {
         return description;
     }
 
-    public String getStatus() {
+    public TaskStatus getStatus() {
         return status;
     }
 

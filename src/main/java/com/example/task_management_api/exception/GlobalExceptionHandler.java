@@ -1,10 +1,14 @@
+
 package com.example.task_management_api.exception;
 
+import com.example.task_management_api.model.TaskStatus;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import tools.jackson.databind.exc.InvalidFormatException;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -25,6 +29,26 @@ public class GlobalExceptionHandler {
         );
 
         return new ResponseEntity<>(errors, HttpStatus.BAD_REQUEST);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<Map<String, String>> handleInvalidRequestBody(
+            HttpMessageNotReadableException exception) {
+
+        Map<String, String> error = new HashMap<>();
+
+        Throwable cause = exception.getMostSpecificCause();
+
+        if (cause instanceof InvalidFormatException invalidFormat
+                && invalidFormat.getTargetType() == TaskStatus.class) {
+
+            error.put("error",
+                    "Invalid task status. Allowed values are: PENDING, IN_PROGRESS, COMPLETED");
+        } else {
+            error.put("error", "Invalid request body or field value");
+        }
+
+        return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
     }
 
     // Handles invalid application requests and returns a bad request response
