@@ -1,0 +1,1126 @@
+{
+	"info": {
+		"_postman_id": "task-mgmt-api-2024",
+		"name": "Task Management API",
+		"description": "Complete REST API collection for Task Management System with MySQL persistence, Spring Data JPA, State Pattern, and Specification Pattern.\n\n**Base URL:** {{base_url}}\n\n**Features:**\n- User Management (CRUD + Password Change)\n- Task Management (CRUD with Priority, Status, Due Date)\n- Advanced Filtering (Specification Pattern)\n- State-based Workflow\n- Input Validation\n- BCrypt Password Hashing\n\n**Test Database:** Uses H2 for automated tests\n**Production Database:** MySQL 8.x",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"variable": [
+		{
+			"key": "base_url",
+			"value": "http://localhost:8080",
+			"type": "string"
+		},
+		{
+			"key": "user1_id",
+			"value": "1",
+			"type": "string"
+		},
+		{
+			"key": "user2_id",
+			"value": "2",
+			"type": "string"
+		},
+		{
+			"key": "task1_id",
+			"value": "1",
+			"type": "string"
+		}
+	],
+	"item": [
+		{
+			"name": "User Management",
+			"item": [
+				{
+					"name": "Create User - Valid",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 201\", function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"pm.test(\"Response contains user ID\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData).to.have.property('id');",
+									"    pm.collectionVariables.set(\"user1_id\", jsonData.id);",
+									"});",
+									"",
+									"pm.test(\"Password not in response\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData).to.not.have.property('password');",
+									"    pm.expect(jsonData).to.not.have.property('passwordHash');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Harsha Havela\",\n  \"email\": \"harsha@example.com\",\n  \"password\": \"Harsha@123\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/users",
+							"host": ["{{base_url}}"],
+							"path": ["api", "users"]
+						},
+						"description": "Creates a new user with BCrypt-hashed password. Email must be unique."
+					},
+					"response": []
+				},
+				{
+					"name": "Create User 2",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 201\", function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"pm.test(\"Save user2_id\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.collectionVariables.set(\"user2_id\", jsonData.id);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Arun Kumar\",\n  \"email\": \"arun@example.com\",\n  \"password\": \"Arun@123\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/users",
+							"host": ["{{base_url}}"],
+							"path": ["api", "users"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Create User - Invalid Email",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 400\", function () {",
+									"    pm.response.to.have.status(400);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Test User\",\n  \"email\": \"invalid-email\",\n  \"password\": \"Test@123\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/users",
+							"host": ["{{base_url}}"],
+							"path": ["api", "users"]
+						},
+						"description": "Should fail validation - invalid email format"
+					},
+					"response": []
+				},
+				{
+					"name": "Create User - Duplicate Email",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 409 Conflict\", function () {",
+									"    pm.response.to.have.status(409);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Duplicate User\",\n  \"email\": \"harsha@example.com\",\n  \"password\": \"Test@123\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/users",
+							"host": ["{{base_url}}"],
+							"path": ["api", "users"]
+						},
+						"description": "Should fail - duplicate email"
+					},
+					"response": []
+				},
+				{
+					"name": "Get All Users",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Returns array of users\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData).to.be.an('array');",
+									"    pm.expect(jsonData.length).to.be.at.least(2);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/users",
+							"host": ["{{base_url}}"],
+							"path": ["api", "users"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get User By ID",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Returns user details\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData).to.have.property('id');",
+									"    pm.expect(jsonData).to.have.property('name');",
+									"    pm.expect(jsonData).to.have.property('email');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/users/{{user1_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "users", "{{user1_id}}"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get User - Not Found",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 404\", function () {",
+									"    pm.response.to.have.status(404);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/users/999",
+							"host": ["{{base_url}}"],
+							"path": ["api", "users", "999"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Update User",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Name and email updated\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.name).to.include('Updated');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Harsha Havela Updated\",\n  \"email\": \"harsha.updated@example.com\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/users/{{user1_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "users", "{{user1_id}}"]
+						},
+						"description": "Update user profile (name and email only, not password)"
+					},
+					"response": []
+				},
+				{
+					"name": "Change Password",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Success message returned\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.message).to.include('Password updated');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "PATCH",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"currentPassword\": \"Harsha@123\",\n  \"newPassword\": \"NewHarsha@456\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/users/{{user1_id}}/change-password",
+							"host": ["{{base_url}}"],
+							"path": ["api", "users", "{{user1_id}}", "change-password"]
+						},
+						"description": "Change password with current password verification"
+					},
+					"response": []
+				},
+				{
+					"name": "Change Password - Wrong Current",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 400\", function () {",
+									"    pm.response.to.have.status(400);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "PATCH",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"currentPassword\": \"WrongPassword@123\",\n  \"newPassword\": \"NewPassword@456\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/users/{{user1_id}}/change-password",
+							"host": ["{{base_url}}"],
+							"path": ["api", "users", "{{user1_id}}", "change-password"]
+						}
+					},
+					"response": []
+				}
+			],
+			"description": "User management endpoints including creation, retrieval, updates, password changes, and deletion with task dependency checks."
+		},
+		{
+			"name": "Task Management",
+			"item": [
+				{
+					"name": "Create Task - Full Details",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 201\", function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"pm.test(\"Task created with all fields\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData).to.have.property('id');",
+									"    pm.expect(jsonData.status).to.eql('PENDING');",
+									"    pm.expect(jsonData.priority).to.eql('HIGH');",
+									"    pm.collectionVariables.set(\"task1_id\", jsonData.id);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"title\": \"Complete Project Documentation\",\n  \"description\": \"Write comprehensive README and API docs\",\n  \"status\": \"PENDING\",\n  \"priority\": \"HIGH\",\n  \"userId\": {{user1_id}},\n  \"dueDate\": \"2024-12-31\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/tasks",
+							"host": ["{{base_url}}"],
+							"path": ["api", "tasks"]
+						},
+						"description": "Create task with priority, status, and due date"
+					},
+					"response": []
+				},
+				{
+					"name": "Create Task 2 for User 1",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"title\": \"Setup CI/CD Pipeline\",\n  \"description\": \"Configure GitHub Actions and AWS deployment\",\n  \"status\": \"IN_PROGRESS\",\n  \"priority\": \"MEDIUM\",\n  \"userId\": {{user1_id}},\n  \"dueDate\": \"2024-12-25\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/tasks",
+							"host": ["{{base_url}}"],
+							"path": ["api", "tasks"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Create Task for User 2",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"title\": \"Code Review\",\n  \"description\": \"Review pull requests\",\n  \"status\": \"COMPLETED\",\n  \"priority\": \"LOW\",\n  \"userId\": {{user2_id}},\n  \"dueDate\": \"2024-12-20\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/tasks",
+							"host": ["{{base_url}}"],
+							"path": ["api", "tasks"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Create Task - Nonexistent User",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 404\", function () {",
+									"    pm.response.to.have.status(404);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"title\": \"Invalid Task\",\n  \"description\": \"This should fail\",\n  \"status\": \"PENDING\",\n  \"priority\": \"HIGH\",\n  \"userId\": 999,\n  \"dueDate\": \"2024-12-31\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/tasks",
+							"host": ["{{base_url}}"],
+							"path": ["api", "tasks"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Create Task - Validation Errors",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 400\", function () {",
+									"    pm.response.to.have.status(400);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"title\": \"\",\n  \"description\": \"Missing title and invalid userId\",\n  \"status\": \"PENDING\",\n  \"priority\": \"HIGH\",\n  \"userId\": 0,\n  \"dueDate\": \"2024-12-31\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/tasks",
+							"host": ["{{base_url}}"],
+							"path": ["api", "tasks"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get All Tasks (Grouped)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Returns nested structure\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData).to.be.an('object');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/tasks",
+							"host": ["{{base_url}}"],
+							"path": ["api", "tasks"]
+						},
+						"description": "Returns tasks grouped by userId and taskId in nested structure"
+					},
+					"response": []
+				},
+				{
+					"name": "Get Specific Task",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Task has all fields\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData).to.have.property('id');",
+									"    pm.expect(jsonData).to.have.property('title');",
+									"    pm.expect(jsonData).to.have.property('status');",
+									"    pm.expect(jsonData).to.have.property('priority');",
+									"    pm.expect(jsonData).to.have.property('dueDate');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/users/{{user1_id}}/tasks/{{task1_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "users", "{{user1_id}}", "tasks", "{{task1_id}}"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Task - Not Found",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 404\", function () {",
+									"    pm.response.to.have.status(404);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/users/{{user1_id}}/tasks/999",
+							"host": ["{{base_url}}"],
+							"path": ["api", "users", "{{user1_id}}", "tasks", "999"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Update Task",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Status changed to COMPLETED\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.status).to.eql('COMPLETED');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"title\": \"Complete Project Documentation\",\n  \"description\": \"Documentation completed and reviewed\",\n  \"status\": \"COMPLETED\",\n  \"priority\": \"HIGH\",\n  \"userId\": {{user1_id}},\n  \"dueDate\": \"2024-12-31\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/users/{{user1_id}}/tasks/{{task1_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "users", "{{user1_id}}", "tasks", "{{task1_id}}"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Update Task - Ownership Change (Fail)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 400\", function () {",
+									"    pm.response.to.have.status(400);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"title\": \"Stolen Task\",\n  \"description\": \"Trying to change owner\",\n  \"status\": \"PENDING\",\n  \"priority\": \"HIGH\",\n  \"userId\": {{user2_id}},\n  \"dueDate\": \"2024-12-31\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/users/{{user1_id}}/tasks/{{task1_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "users", "{{user1_id}}", "tasks", "{{task1_id}}"]
+						},
+						"description": "Should fail - cannot change task ownership"
+					},
+					"response": []
+				},
+				{
+					"name": "Delete Task",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 204\", function () {",
+									"    pm.response.to.have.status(204);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/users/{{user1_id}}/tasks/2",
+							"host": ["{{base_url}}"],
+							"path": ["api", "users", "{{user1_id}}", "tasks", "2"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Delete Task - Not Found",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 404\", function () {",
+									"    pm.response.to.have.status(404);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/users/{{user1_id}}/tasks/999",
+							"host": ["{{base_url}}"],
+							"path": ["api", "users", "{{user1_id}}", "tasks", "999"]
+						}
+					},
+					"response": []
+				}
+			],
+			"description": "Task CRUD operations with priority, status, due dates, and State Pattern workflow."
+		},
+		{
+			"name": "Task Filtering (Specification Pattern)",
+			"item": [
+				{
+					"name": "Filter by Status - PENDING",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"All tasks have PENDING status\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData).to.be.an('array');",
+									"    jsonData.forEach(function(task) {",
+									"        pm.expect(task.status).to.eql('PENDING');",
+									"    });",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/tasks/status/PENDING",
+							"host": ["{{base_url}}"],
+							"path": ["api", "tasks", "status", "PENDING"]
+						},
+						"description": "Uses Specification Pattern for database-level filtering"
+					},
+					"response": []
+				},
+				{
+					"name": "Filter by Status - IN_PROGRESS",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/tasks/status/IN_PROGRESS",
+							"host": ["{{base_url}}"],
+							"path": ["api", "tasks", "status", "IN_PROGRESS"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Filter by Status - COMPLETED",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/tasks/status/COMPLETED",
+							"host": ["{{base_url}}"],
+							"path": ["api", "tasks", "status", "COMPLETED"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Filter by Priority - HIGH",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"All tasks have HIGH priority\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    jsonData.forEach(function(task) {",
+									"        pm.expect(task.priority).to.eql('HIGH');",
+									"    });",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/tasks/priority/HIGH",
+							"host": ["{{base_url}}"],
+							"path": ["api", "tasks", "priority", "HIGH"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Filter by Priority - MEDIUM",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/tasks/priority/MEDIUM",
+							"host": ["{{base_url}}"],
+							"path": ["api", "tasks", "priority", "MEDIUM"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Filter by Priority - LOW",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/tasks/priority/LOW",
+							"host": ["{{base_url}}"],
+							"path": ["api", "tasks", "priority", "LOW"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Filter by User",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"All tasks belong to user\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    var expectedUserId = parseInt(pm.collectionVariables.get(\"user1_id\"));",
+									"    jsonData.forEach(function(task) {",
+									"        pm.expect(task.userId).to.eql(expectedUserId);",
+									"    });",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/tasks/user/{{user1_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "tasks", "user", "{{user1_id}}"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Filter by User + Status",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/tasks/user/{{user1_id}}/status/COMPLETED",
+							"host": ["{{base_url}}"],
+							"path": ["api", "tasks", "user", "{{user1_id}}", "status", "COMPLETED"]
+						},
+						"description": "Composed specification: hasUserId().and(hasStatus())"
+					},
+					"response": []
+				},
+				{
+					"name": "Filter by User + Priority",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/tasks/user/{{user1_id}}/priority/HIGH",
+							"host": ["{{base_url}}"],
+							"path": ["api", "tasks", "user", "{{user1_id}}", "priority", "HIGH"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Filter by Status + Priority",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/tasks/status/PENDING/priority/HIGH",
+							"host": ["{{base_url}}"],
+							"path": ["api", "tasks", "status", "PENDING", "priority", "HIGH"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Filter by User + Status + Priority",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"All filters applied\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    var userId = parseInt(pm.collectionVariables.get(\"user1_id\"));",
+									"    jsonData.forEach(function(task) {",
+									"        pm.expect(task.userId).to.eql(userId);",
+									"        pm.expect(task.status).to.eql('COMPLETED');",
+									"        pm.expect(task.priority).to.eql('HIGH');",
+									"    });",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/tasks/user/{{user1_id}}/status/COMPLETED/priority/HIGH",
+							"host": ["{{base_url}}"],
+							"path": ["api", "tasks", "user", "{{user1_id}}", "status", "COMPLETED", "priority", "HIGH"]
+						},
+						"description": "Triple composed specification"
+					},
+					"response": []
+				}
+			],
+			"description": "Advanced filtering using JPA Specification Pattern with composable queries. All filtering happens at the database level for optimal performance."
+		},
+		{
+			"name": "User Deletion Scenarios",
+			"item": [
+				{
+					"name": "Delete User with Tasks (Fail)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 409 Conflict\", function () {",
+									"    pm.response.to.have.status(409);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/users/{{user1_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "users", "{{user1_id}}"]
+						},
+						"description": "Should fail - user has assigned tasks"
+					},
+					"response": []
+				},
+				{
+					"name": "Create User Without Tasks",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"var jsonData = pm.response.json();",
+									"pm.collectionVariables.set(\"user3_id\", jsonData.id);"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Temp User\",\n  \"email\": \"temp@example.com\",\n  \"password\": \"Temp@123\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/users",
+							"host": ["{{base_url}}"],
+							"path": ["api", "users"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Delete User Without Tasks (Success)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Success message returned\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.message).to.include('deleted successfully');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/users/{{user3_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "users", "{{user3_id}}"]
+						}
+					},
+					"response": []
+				}
+			],
+			"description": "Tests user deletion rules - users with tasks cannot be deleted."
+		}
+	]
+}

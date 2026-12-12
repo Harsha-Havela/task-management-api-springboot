@@ -29,17 +29,16 @@ public class UserController {
         this.userMapper = userMapper;
     }
 
-    // Creates a user using registration details and returns safe user information
+    // Creates a user and returns safe user information
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public UserResponseDTO createUser(@Valid @RequestBody UserRequestDTO request) {
+    public UserResponseDTO createUser(
+            @Valid @RequestBody UserRequestDTO request) {
 
         User user = new User();
 
         user.setName(request.getName());
         user.setEmail(request.getEmail());
-
-        // Temporarily sets the raw password so UserService can hash it
         user.setPasswordHash(request.getPassword());
 
         User savedUser = userService.createUser(user);
@@ -47,16 +46,17 @@ public class UserController {
         return userMapper.toResponseDTO(savedUser);
     }
 
-    // Retrieves all users and returns only safe user details
+    // Retrieves all users
     @GetMapping
     public List<UserResponseDTO> getAllUsers() {
+
         return userService.getAllUsers()
                 .stream()
                 .map(userMapper::toResponseDTO)
                 .toList();
     }
 
-    // Retrieves a specific user and returns only safe user details
+    // Retrieves a specific user
     @GetMapping("/{id}")
     public UserResponseDTO getUserById(@PathVariable int id) {
 
@@ -65,13 +65,14 @@ public class UserController {
         return userMapper.toResponseDTO(user);
     }
 
-    // Updates an existing user and returns only safe user details
+    // Updates an existing user
     @PutMapping("/{id}")
     public UserResponseDTO updateUser(
             @PathVariable int id,
             @Valid @RequestBody UserUpdateRequestDTO request) {
 
         User user = new User();
+
         user.setId(id);
         user.setName(request.getName());
         user.setEmail(request.getEmail());
@@ -81,9 +82,8 @@ public class UserController {
         return userMapper.toResponseDTO(updatedUser);
     }
 
-
     // Changes a user's password
-    @PutMapping("/{id}/change-password")
+    @PatchMapping("/{id}/change-password")
     public ResponseEntity<Map<String, String>> changePassword(
             @PathVariable int id,
             @Valid @RequestBody ChangePasswordRequestDTO request) {
@@ -95,10 +95,10 @@ public class UserController {
         );
     }
 
-
-    // Deletes a user and returns a confirmation message
+    // Deletes a user only if they have no assigned tasks
     @DeleteMapping("/{id}")
-    public ResponseEntity<Map<String, String>> deleteUser(@PathVariable int id) {
+    public ResponseEntity<Map<String, String>> deleteUser(
+            @PathVariable int id) {
 
         userService.deleteUser(id);
 
