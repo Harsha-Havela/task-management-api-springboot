@@ -17,6 +17,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -255,7 +256,9 @@ class TaskServiceTest {
         when(taskRepository.findById(1, 1)).thenReturn(task);
         when(taskRepository.update(1, updatedTask)).thenReturn(updatedTask);
 
-        Task result = taskService.updateTask(1, updatedTask, 1);
+        Task result = Objects.requireNonNull(
+                taskService.updateTask(1, updatedTask, 1)
+        );
 
         assertEquals("Updated title", result.getTitle());
         verify(taskRepository).update(1, updatedTask);

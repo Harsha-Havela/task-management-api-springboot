@@ -13,6 +13,7 @@ import org.springframework.test.context.ActiveProfiles;
 
 import java.time.LocalDate;
 import java.util.Map;
+import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -118,9 +119,10 @@ class TaskRepositoryTest {
                 user, "Task One", TaskStatus.PENDING, TaskPriority.HIGH
         );
 
-        Task result = taskRepository.findById(user.getId(), saved.getId());
+        Task result = Objects.requireNonNull(
+                taskRepository.findById(user.getId(), saved.getId())
+        );
 
-        assertNotNull(result);
         assertEquals(saved.getId(), result.getId());
     }
 
@@ -211,8 +213,10 @@ class TaskRepositoryTest {
         );
 
         // Test update
-        Task result = taskRepository.update(user.getId(), updated);
-        assertNotNull(result);
+        Task result = Objects.requireNonNull(
+                taskRepository.update(user.getId(), updated)
+        );
+
         assertEquals("New Title", result.getTitle());
         assertEquals(TaskStatus.IN_PROGRESS, result.getStatus());
         assertEquals(TaskPriority.HIGH, result.getPriority());

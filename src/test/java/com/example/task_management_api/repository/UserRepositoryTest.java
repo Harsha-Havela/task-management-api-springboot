@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.util.List;
+import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -73,8 +74,7 @@ class UserRepositoryTest {
         );
 
         // Test update
-        User result = userRepository.update(updated);
-        assertNotNull(result);
+        User result = Objects.requireNonNull(userRepository.update(updated));
         assertEquals("Updated Name", result.getName());
         assertEquals("updated@example.com", result.getEmail());
 
