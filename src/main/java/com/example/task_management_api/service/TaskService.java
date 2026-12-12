@@ -1,11 +1,11 @@
-
 package com.example.task_management_api.service;
 
 import com.example.task_management_api.exception.ResourceNotFoundException;
 import com.example.task_management_api.model.Task;
+import com.example.task_management_api.model.TaskPriority;
 import com.example.task_management_api.model.TaskStatus;
+import com.example.task_management_api.model.User;
 import com.example.task_management_api.repository.TaskRepository;
-import com.example.task_management_api.repository.UserRepository;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -13,43 +13,32 @@ import java.util.Map;
 
 // Handles the business logic for tasks
 @Service
-public class TaskService {
+public class TaskService implements TaskExistenceChecker {
 
     private final TaskRepository taskRepository;
-    private final UserRepository userRepository;
+    private final UserService userService;
 
-    // Constructor injection for both repositories
-    public TaskService(TaskRepository taskRepository, UserRepository userRepository) {
+    public TaskService(TaskRepository taskRepository, UserService userService) {
         this.taskRepository = taskRepository;
-        this.userRepository = userRepository;
+        this.userService = userService;
     }
 
-    // Creates a task only if the assigned user exists
-    public Task createTask(Task task) {
-
-        if (userRepository.findById(task.getUserId()) == null) {
-            throw new ResourceNotFoundException("Assigned user not found");
-        }
-
+    // Creates a task after retrieving its actual User entity
+    public Task createTask(Task task, int userId) {
+        User user = userService.getUserById(userId);
+        task.setUser(user);
         return taskRepository.save(task);
     }
 
-    // Retrieves all tasks grouped by user ID
     public Map<Long, Map<Long, Task>> getAllTasks() {
         return taskRepository.findAllGrouped();
     }
 
-    // Returns a task by userId and taskId after checking that the user and task exist
+    // Returns a task only if it belongs to the supplied user
     public Task getTaskById(int userId, int taskId) {
+        userService.getUserById(userId);
 
-        // Check whether the user is registered
-        if (userRepository.findById(userId) == null) {
-            throw new ResourceNotFoundException("User not found");
-        }
-
-        // Find the task belonging to that user
         Task task = taskRepository.findById(userId, taskId);
-
         if (task == null) {
             throw new ResourceNotFoundException("Task not found");
         }
@@ -57,57 +46,69 @@ public class TaskService {
         return task;
     }
 
-    // Retrieves tasks filtered by a valid status
     public List<Task> getTasksByStatus(TaskStatus status) {
         return taskRepository.findByStatus(status);
     }
 
-    // Retrieves all tasks assigned to a particular user
+    public List<Task> getTasksByPriority(TaskPriority priority) {
+        return taskRepository.findByPriority(priority);
+    }
+
     public List<Task> getTasksByUserId(int userId) {
-
-        if (userRepository.findById(userId) == null) {
-            throw new ResourceNotFoundException("User not found");
-        }
-
+        userService.getUserById(userId);
         return taskRepository.findByUserId(userId);
     }
 
-    // Updates an existing task after validating its existence, ownership and assigned user
-    public Task updateTask(int userId, Task task) {
+    public List<Task> getTasksByUserIdAndStatus(int userId, TaskStatus status) {
+        userService.getUserById(userId);
+        return taskRepository.findByUserIdAndStatus(userId, status);
+    }
 
+    public List<Task> getTasksByUserIdAndPriority(int userId, TaskPriority priority) {
+        userService.getUserById(userId);
+        return taskRepository.findByUserIdAndPriority(userId, priority);
+    }
+
+    public List<Task> getTasksByStatusAndPriority(
+            TaskStatus status, TaskPriority priority) {
+        return taskRepository.findByStatusAndPriority(status, priority);
+    }
+
+    public List<Task> getTasksByUserIdAndStatusAndPriority(
+            int userId, TaskStatus status, TaskPriority priority) {
+        userService.getUserById(userId);
+        return taskRepository.findByUserIdAndStatusAndPriority(
+                userId, status, priority);
+    }
+
+    // Updates task details while preventing a change of ownership
+    public Task updateTask(int userId, Task task, int requestedUserId) {
         Task existingTask = taskRepository.findById(userId, task.getId());
 
         if (existingTask == null) {
             throw new ResourceNotFoundException("Task not found");
         }
 
-        // Prevent changing task ownership
-        if (existingTask.getUserId() != task.getUserId()) {
+        if (existingTask.getUserId() != requestedUserId) {
             throw new IllegalArgumentException("Cannot change task ownership");
-        }
-
-        if (userRepository.findById(task.getUserId()) == null) {
-            throw new ResourceNotFoundException("Assigned user not found");
         }
 
         return taskRepository.update(userId, task);
     }
 
-    // Deletes a task after checking whether the user and task exist
     public void deleteTask(int userId, int taskId) {
+        userService.getUserById(userId);
 
-        // Check whether the user is registered
-        if (userRepository.findById(userId) == null) {
-            throw new ResourceNotFoundException("User not found");
-        }
-
-        // Check whether the task exists for that user
         Task task = taskRepository.findById(userId, taskId);
-
         if (task == null) {
             throw new ResourceNotFoundException("Task not found");
         }
 
         taskRepository.deleteById(userId, taskId);
+    }
+
+    @Override
+    public boolean hasTasksForUser(int userId) {
+        return taskRepository.existsByUserId(userId);
     }
 }
