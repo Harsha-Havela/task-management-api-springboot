@@ -44,14 +44,16 @@ jobs:
               return;
             }
 
-            const invalid = commits.filter(commit =>
-              !pattern.test(commit.commit.message.split('\n')[0])
-            );
+            const invalid = commits.filter(commit => {
+              const message = commit.message || commit.commit?.message;
+
+              return !message || !pattern.test(message.split('\n')[0]);
+            });
 
             if (invalid.length > 0) {
               core.setFailed(
                 'Invalid commit messages:\n' +
-                invalid.map(c => c.commit.message.split('\n')[0]).join('\n')
+                invalid.map(c => c.message || c.commit?.message || 'Unknown commit message').join('\n')
               );
             } else {
               core.info('All commit messages follow Conventional Commits.');
