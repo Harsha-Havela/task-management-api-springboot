@@ -35,6 +35,14 @@ jobs:
       - name: Run tests and coverage verification
         run: ./mvnw -B clean verify
 
+      - name: Upload Surefire test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports
+          path: target/surefire-reports/
+          if-no-files-found: warn
+
       - name: Upload JaCoCo report
         if: always()
         uses: actions/upload-artifact@v4
