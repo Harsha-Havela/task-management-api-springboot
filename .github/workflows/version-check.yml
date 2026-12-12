@@ -68,5 +68,8 @@ jobs:
           print("Project version configuration is valid.")
           PY
 
+      - name: Make Maven wrapper executable
+        run: chmod +x mvnw
+
       - name: Validate Maven build
         run: ./mvnw -B validate
