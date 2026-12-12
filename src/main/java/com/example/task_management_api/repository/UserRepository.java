@@ -4,64 +4,80 @@ package com.example.task_management_api.repository;
 import com.example.task_management_api.model.User;
 import org.springframework.stereotype.Repository;
 
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
-// Marks this class as a Spring-managed repository component
+// Handles database operations for users
 @Repository
 public class UserRepository {
 
-    // Maintains the next available user ID
-    private int nextId = 1;
+    private final UserJpaRepository userJpaRepository;
 
-    // Temporary in-memory storage using user ID as the key
-    private final Map<Integer, User> users = new HashMap<>();
+    public UserRepository(UserJpaRepository userJpaRepository) {
+        this.userJpaRepository = userJpaRepository;
+    }
 
-    // Adds a new user and automatically assigns a unique ID
+    // Saves a new user
     public User save(User user) {
-        user.setId(nextId++);
-        users.put(user.getId(), user);
-        return user;
+        return userJpaRepository.save(user);
     }
 
-    // Retrieves all users stored in the repository
+    // Retrieves all users
     public List<User> findAll() {
-        return new ArrayList<>(users.values());
+        return userJpaRepository.findAll();
     }
 
-    // Finds and returns a user using their unique ID
+    // Finds a user by ID
     public User findById(int id) {
-        return users.get(id);
+        return userJpaRepository.findById(id).orElse(null);
     }
 
-    // Updates the details of an existing user
+    // Updates the name and email of an existing user
     public User update(User updatedUser) {
+
         User existingUser = findById(updatedUser.getId());
 
-        if (existingUser != null) {
-            existingUser.setName(updatedUser.getName());
-            existingUser.setEmail(updatedUser.getEmail());
-
-            return existingUser;
+        if (existingUser == null) {
+            return null;
         }
 
-        return null;
+        existingUser.setName(updatedUser.getName());
+        existingUser.setEmail(updatedUser.getEmail());
+
+        return userJpaRepository.save(existingUser);
     }
 
-    // Removes a user from the repository using their ID
+    // Updates the password hash of an existing user
+    public boolean updatePasswordHash(int userId, String newPasswordHash) {
+
+        User existingUser = findById(userId);
+
+        if (existingUser == null) {
+            return false;
+        }
+
+        existingUser.setPasswordHash(newPasswordHash);
+
+        userJpaRepository.save(existingUser);
+
+        return true;
+    }
+
+    // Removes a user using their ID
     public boolean deleteById(int id) {
-        return users.remove(id) != null;
+
+        User existingUser = findById(id);
+
+        if (existingUser == null) {
+            return false;
+        }
+
+        userJpaRepository.delete(existingUser);
+
+        return true;
     }
 
     // Finds a user using their email address
     public User findByEmail(String email) {
-        for (User user : users.values()) {
-            if (user.getEmail().equalsIgnoreCase(email)) {
-                return user;
-            }
-        }
-        return null;
+        return userJpaRepository.findByEmailIgnoreCase(email);
     }
 }

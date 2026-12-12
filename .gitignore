@@ -35,9 +35,9 @@ build/
 # Environment variables
 .env
 
-
-# Test files
-src/test/
+# Crash logs and replay files
+hs_err_pid*.log
+replay_pid*.log
 
 # Frontend
 frontend/
