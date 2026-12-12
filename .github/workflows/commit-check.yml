@@ -26,18 +26,15 @@ jobs:
           script: |
             const pattern = /^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9-]+\))?!?: .+/;
 
-            let commits = [];
-
             if (context.eventName === 'pull_request') {
-              const response = await github.rest.pulls.listCommits({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                pull_number: context.issue.number
-              });
-              commits = response.data;
-            } else {
-              commits = context.payload.commits || [];
+              core.info(
+                'Skipping historical commit validation for pull requests. ' +
+                'New commits are validated on push, and PR titles are checked separately.'
+              );
+              return;
             }
+
+            const commits = context.payload.commits || [];
 
             if (commits.length === 0) {
               core.info('No commits to validate.');
@@ -45,16 +42,21 @@ jobs:
             }
 
             const invalid = commits.filter(commit => {
-              const message = commit.message || commit.commit?.message;
+              const message = commit.message || '';
 
-              return !message || !pattern.test(message.split('\n')[0]);
+              // Ignore Git-generated merge commits.
+              if (message.startsWith('Merge ')) {
+                return false;
+              }
+
+              return !pattern.test(message.split('\n')[0]);
             });
 
             if (invalid.length > 0) {
               core.setFailed(
                 'Invalid commit messages:\n' +
-                invalid.map(c => c.message || c.commit?.message || 'Unknown commit message').join('\n')
+                invalid.map(c => c.message).join('\n')
               );
             } else {
-              core.info('All commit messages follow Conventional Commits.');
+              core.info('All pushed commit messages follow Conventional Commits.');
             }
