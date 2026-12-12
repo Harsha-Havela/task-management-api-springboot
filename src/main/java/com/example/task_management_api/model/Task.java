@@ -1,19 +1,60 @@
-
 package com.example.task_management_api.model;
 
-public class Task {
-    private int id;
-    private String title;
-    private String description;
-    private TaskStatus status;
-    private int userId;
+import com.example.task_management_api.state.TaskState;
+import com.example.task_management_api.state.TaskStateFactory;
+import jakarta.persistence.*;
+import java.time.LocalDate;
 
-    public Task(int id, String title, String description, TaskStatus status, int userId) {
+// Represents a task stored in the database
+@Entity
+@Table(name = "tasks")
+public class Task {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private int id;
+
+    @Column(nullable = false, length = 100)
+    private String title;
+
+    @Column(length = 500)
+    private String description;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private TaskStatus status;
+
+    // Many tasks can belong to one user
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "user_id", nullable = false)
+    private User user;
+
+    @Column(name = "due_date")
+    private LocalDate dueDate;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private TaskPriority priority;
+
+    // State Pattern: Maintains the current state of the task (not persisted)
+    @Transient
+    private TaskState taskState;
+
+    // Required by JPA
+    protected Task() {
+        this.taskState = TaskStateFactory.createState(this.status);
+    }
+
+    public Task(int id, String title, String description, User user,
+                TaskStatus status, TaskPriority priority, LocalDate dueDate) {
         this.id = id;
         this.title = title;
         this.description = description;
+        this.user = user;
         this.status = status;
-        this.userId = userId;
+        this.priority = priority;
+        this.dueDate = dueDate;
+        this.taskState = TaskStateFactory.createState(status);
     }
 
     public int getId() {
@@ -40,19 +81,65 @@ public class Task {
         this.description = description;
     }
 
+    public User getUser() {
+        return user;
+    }
+
+    public void setUser(User user) {
+        this.user = user;
+    }
+
+    // Keeps userId available to the API without storing a duplicate field
+    public int getUserId() {
+        return user != null ? user.getId() : 0;
+    }
+
     public TaskStatus getStatus() {
         return status;
     }
 
     public void setStatus(TaskStatus status) {
         this.status = status;
+        // Always synchronize state with status to maintain consistency
+        this.taskState = TaskStateFactory.createState(status);
     }
 
-    public int getUserId() {
-        return userId;
+    // State Pattern: Get the task's state object
+    public TaskState getTaskState() {
+        if (taskState == null) {
+            taskState = TaskStateFactory.createState(this.status);
+        }
+        return taskState;
     }
 
-    public void setUserId(int userId) {
-        this.userId = userId;
+    // State Pattern: Set the task's state object
+    public void setTaskState(TaskState taskState) {
+        this.taskState = taskState;
+    }
+
+    // State Pattern: Transition to a new status with validation
+    public void transitionTo(TaskStatus newStatus) {
+        getTaskState().transitionTo(this, newStatus);
+    }
+
+    // State Pattern: Check if transition is valid
+    public boolean canTransitionTo(TaskStatus newStatus) {
+        return getTaskState().canTransitionTo(newStatus);
+    }
+
+    public TaskPriority getPriority() {
+        return priority;
+    }
+
+    public void setPriority(TaskPriority priority) {
+        this.priority = priority;
+    }
+
+    public LocalDate getDueDate() {
+        return dueDate;
+    }
+
+    public void setDueDate(LocalDate dueDate) {
+        this.dueDate = dueDate;
     }
 }

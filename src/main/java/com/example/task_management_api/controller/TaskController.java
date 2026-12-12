@@ -1,4 +1,3 @@
-
 package com.example.task_management_api.controller;
 
 import com.example.task_management_api.dto.TaskRequestDTO;
@@ -6,11 +5,14 @@ import com.example.task_management_api.dto.TaskResponseDTO;
 import com.example.task_management_api.mapper.TaskMapper;
 import com.example.task_management_api.model.Task;
 import com.example.task_management_api.model.TaskStatus;
+import com.example.task_management_api.model.TaskPriority;
 import com.example.task_management_api.service.TaskService;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -18,7 +20,6 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api")
 public class TaskController {
-
 
     private final TaskService taskService;
     private final TaskMapper taskMapper;
@@ -31,25 +32,39 @@ public class TaskController {
 
     // Creates a new task and returns its details
     @PostMapping("/tasks")
-    public TaskResponseDTO createTask(@Valid @RequestBody TaskRequestDTO request) {
+    public ResponseEntity<TaskResponseDTO> createTask(
+            @Valid @RequestBody TaskRequestDTO request) {
 
-        Task task = new Task(
-                0,
-                request.getTitle(),
-                request.getDescription(),
-                request.getStatus(),
-                request.getUserId()
-        );
+        Task task = taskMapper.toEntity(request);
+        Task createdTask = taskService.createTask(task, request.getUserId());
 
-        Task createdTask = taskService.createTask(task);
-
-        return taskMapper.toResponseDTO(createdTask);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(taskMapper.toResponseDTO(createdTask));
     }
 
     // Retrieves all tasks grouped by user ID
     @GetMapping("/tasks")
-    public Map<Long, Map<Long, Task>> getAllTasks() {
-        return taskService.getAllTasks();
+    public Map<Long, Map<Long, TaskResponseDTO>> getAllTasks() {
+
+        Map<Long, Map<Long, TaskResponseDTO>> response = new HashMap<>();
+
+        Map<Long, Map<Long, Task>> tasks = taskService.getAllTasks();
+
+        for (Map.Entry<Long, Map<Long, Task>> userEntry : tasks.entrySet()) {
+
+            Map<Long, TaskResponseDTO> userTasks = new HashMap<>();
+
+            for (Map.Entry<Long, Task> taskEntry : userEntry.getValue().entrySet()) {
+                userTasks.put(
+                        taskEntry.getKey(),
+                        taskMapper.toResponseDTO(taskEntry.getValue())
+                );
+            }
+
+            response.put(userEntry.getKey(), userTasks);
+        }
+
+        return response;
     }
 
     // Retrieves a specific task using userId and taskId
@@ -65,40 +80,88 @@ public class TaskController {
 
     // Retrieves tasks by status
     @GetMapping("/tasks/status/{status}")
-    public List<TaskResponseDTO> getTasksByStatus(@PathVariable TaskStatus status) {
+    public List<TaskResponseDTO> getTasksByStatus(
+            @PathVariable TaskStatus status) {
 
-        return taskService.getTasksByStatus(status)
-                .stream()
-                .map(taskMapper::toResponseDTO)
-                .toList();
+        return convertToResponseDTOs(taskService.getTasksByStatus(status));
+    }
+
+    // Retrieves tasks by priority
+    @GetMapping("/tasks/priority/{priority}")
+    public List<TaskResponseDTO> getTasksByPriority(
+            @PathVariable TaskPriority priority) {
+
+        return convertToResponseDTOs(taskService.getTasksByPriority(priority));
     }
 
     // Retrieves tasks assigned to a user
     @GetMapping("/tasks/user/{userId}")
-    public List<TaskResponseDTO> getTasksByUserId(@PathVariable int userId) {
+    public List<TaskResponseDTO> getTasksByUserId(
+            @PathVariable int userId) {
 
-        return taskService.getTasksByUserId(userId)
-                .stream()
-                .map(taskMapper::toResponseDTO)
-                .toList();
+        return convertToResponseDTOs(taskService.getTasksByUserId(userId));
     }
 
-    // Updates an existing task and returns its response details
+    // Retrieves tasks by user ID and status
+    @GetMapping("/tasks/user/{userId}/status/{status}")
+    public List<TaskResponseDTO> getTasksByUserIdAndStatus(
+            @PathVariable int userId,
+            @PathVariable TaskStatus status) {
+
+        return convertToResponseDTOs(
+                taskService.getTasksByUserIdAndStatus(userId, status)
+        );
+    }
+
+    // Retrieves tasks by user ID and priority
+    @GetMapping("/tasks/user/{userId}/priority/{priority}")
+    public List<TaskResponseDTO> getTasksByUserIdAndPriority(
+            @PathVariable int userId,
+            @PathVariable TaskPriority priority) {
+
+        return convertToResponseDTOs(
+                taskService.getTasksByUserIdAndPriority(userId, priority)
+        );
+    }
+
+    // Retrieves tasks by status and priority
+    @GetMapping("/tasks/status/{status}/priority/{priority}")
+    public List<TaskResponseDTO> getTasksByStatusAndPriority(
+            @PathVariable TaskStatus status,
+            @PathVariable TaskPriority priority) {
+
+        return convertToResponseDTOs(
+                taskService.getTasksByStatusAndPriority(status, priority)
+        );
+    }
+
+    // Retrieves tasks by user ID, status and priority
+    @GetMapping("/tasks/user/{userId}/status/{status}/priority/{priority}")
+    public List<TaskResponseDTO> getTasksByUserIdAndStatusAndPriority(
+            @PathVariable int userId,
+            @PathVariable TaskStatus status,
+            @PathVariable TaskPriority priority) {
+
+        return convertToResponseDTOs(
+                taskService.getTasksByUserIdAndStatusAndPriority(
+                        userId, status, priority
+                )
+        );
+    }
+
+    // Updates an existing task and returns its details
     @PutMapping("/users/{userId}/tasks/{taskId}")
     public TaskResponseDTO updateTask(
             @PathVariable int userId,
             @PathVariable int taskId,
             @Valid @RequestBody TaskRequestDTO request) {
 
-        Task task = new Task(
-                taskId,
-                request.getTitle(),
-                request.getDescription(),
-                request.getStatus(),
-                request.getUserId()
-        );
+        Task task = taskMapper.toEntity(request);
+        task.setId(taskId);
 
-        Task updatedTask = taskService.updateTask(userId, task);
+        Task updatedTask = taskService.updateTask(
+                userId, task, request.getUserId()
+        );
 
         return taskMapper.toResponseDTO(updatedTask);
     }
@@ -112,5 +175,13 @@ public class TaskController {
         taskService.deleteTask(userId, taskId);
 
         return ResponseEntity.noContent().build();
+    }
+
+    // Converts a list of Task entities into response DTOs
+    private List<TaskResponseDTO> convertToResponseDTOs(List<Task> tasks) {
+
+        return tasks.stream()
+                .map(taskMapper::toResponseDTO)
+                .toList();
     }
 }

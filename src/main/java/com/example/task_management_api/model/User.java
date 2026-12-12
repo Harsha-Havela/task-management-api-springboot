@@ -1,12 +1,26 @@
 package com.example.task_management_api.model;
 
+import jakarta.persistence.*;
+
+// Represents a user stored in the database
+@Entity
+@Table(name = "users")
 public class User {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private int id;
+
+    @Column(name = "name", nullable = false, length = 100)
     private String name;
+
+    @Column(name = "email", nullable = false, unique = true, length = 150)
     private String email;
+
+    @Column(name = "password_hash", nullable = false)
     private String passwordHash;
 
-    // Creates an empty User object
+    // Required by JPA
     public User() {
     }
 
@@ -48,5 +62,4 @@ public class User {
     public void setPasswordHash(String passwordHash) {
         this.passwordHash = passwordHash;
     }
-
 }
