@@ -10,6 +10,9 @@ public class TaskMapper {
 
     // Converts TaskRequestDTO into Task entity
     public Task toEntity(TaskRequestDTO dto) {
+        if (dto == null) {
+            throw new IllegalArgumentException("TaskRequestDTO cannot be null");
+        }
         return new Task(
                 0,
                 dto.getTitle(),
