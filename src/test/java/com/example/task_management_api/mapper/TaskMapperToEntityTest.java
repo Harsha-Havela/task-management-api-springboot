@@ -60,4 +60,15 @@ class TaskMapperToEntityTest {
         assertEquals(TaskStatus.IN_PROGRESS, result.getStatus());
         assertEquals(TaskPriority.MEDIUM, result.getPriority());
     }
+
+    @Test
+void toEntity_shouldThrowExceptionWhenDTOIsNull() {
+
+    IllegalArgumentException exception = assertThrows(
+            IllegalArgumentException.class,
+            () -> taskMapper.toEntity(null)
+    );
+
+    assertEquals("TaskRequestDTO cannot be null", exception.getMessage());
+}
 }
