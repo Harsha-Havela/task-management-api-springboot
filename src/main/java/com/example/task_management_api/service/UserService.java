@@ -5,8 +5,8 @@ import com.example.task_management_api.dto.ChangePasswordRequestDTO;
 import com.example.task_management_api.exception.DuplicateResourceException;
 import com.example.task_management_api.exception.ResourceNotFoundException;
 import com.example.task_management_api.model.User;
-import com.example.task_management_api.repository.TaskRepository;
 import com.example.task_management_api.repository.UserRepository;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -17,16 +17,16 @@ import java.util.List;
 public class UserService {
 
     private final UserRepository userRepository;
-    private final TaskRepository taskRepository;
+    private final TaskExistenceChecker taskExistenceChecker;
     private final PasswordEncoder passwordEncoder;
 
-    // Constructor injection - uses TaskRepository directly to avoid circular dependency
+    // Constructor injection - @Lazy breaks circular dependency with TaskService
     public UserService(UserRepository userRepository,
-                       TaskRepository taskRepository,
+                       @Lazy TaskExistenceChecker taskExistenceChecker,
                        PasswordEncoder passwordEncoder) {
 
         this.userRepository = userRepository;
-        this.taskRepository = taskRepository;
+        this.taskExistenceChecker = taskExistenceChecker;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -104,7 +104,7 @@ public class UserService {
 
         getUserById(id);
 
-        if (taskRepository.existsByUserId(id)) {
+        if (taskExistenceChecker.hasTasksForUser(id)) {
             throw new IllegalStateException(
                     "Cannot delete user because tasks are assigned to them"
             );

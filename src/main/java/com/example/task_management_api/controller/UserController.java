@@ -35,12 +35,7 @@ public class UserController {
     public UserResponseDTO createUser(
             @Valid @RequestBody UserRequestDTO request) {
 
-        User user = new User();
-
-        user.setName(request.getName());
-        user.setEmail(request.getEmail());
-        user.setPasswordHash(request.getPassword());
-
+        User user = userMapper.toEntity(request);
         User savedUser = userService.createUser(user);
 
         return userMapper.toResponseDTO(savedUser);
@@ -71,15 +66,13 @@ public class UserController {
             @PathVariable int id,
             @Valid @RequestBody UserUpdateRequestDTO request) {
 
-        User user = new User();
+        // Get existing user and update with new data via mapper
+        User existingUser = userService.getUserById(id);
+        User updatedUser = userMapper.updateEntity(existingUser, request);
+        
+        User savedUser = userService.updateUser(updatedUser);
 
-        user.setId(id);
-        user.setName(request.getName());
-        user.setEmail(request.getEmail());
-
-        User updatedUser = userService.updateUser(user);
-
-        return userMapper.toResponseDTO(updatedUser);
+        return userMapper.toResponseDTO(savedUser);
     }
 
     // Changes a user's password
@@ -97,13 +90,8 @@ public class UserController {
 
     // Deletes a user only if they have no assigned tasks
     @DeleteMapping("/{id}")
-    public ResponseEntity<Map<String, String>> deleteUser(
-            @PathVariable int id) {
-
+    public ResponseEntity<Void> deleteUser(@PathVariable int id) {
         userService.deleteUser(id);
-
-        return ResponseEntity.ok(
-                Map.of("message", "User with ID " + id + " deleted successfully")
-        );
+        return ResponseEntity.noContent().build();
     }
 }
