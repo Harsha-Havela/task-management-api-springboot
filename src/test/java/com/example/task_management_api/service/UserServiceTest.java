@@ -5,7 +5,6 @@ import com.example.task_management_api.dto.ChangePasswordRequestDTO;
 import com.example.task_management_api.exception.DuplicateResourceException;
 import com.example.task_management_api.exception.ResourceNotFoundException;
 import com.example.task_management_api.model.User;
-import com.example.task_management_api.repository.TaskRepository;
 import com.example.task_management_api.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,7 +26,7 @@ class UserServiceTest {
     private UserRepository userRepository;
 
     @Mock
-    private TaskRepository taskRepository;
+    private TaskExistenceChecker taskExistenceChecker;
 
     @Mock
     private PasswordEncoder passwordEncoder;
@@ -116,7 +115,7 @@ class UserServiceTest {
                 "updated@example.com",
                 null
         );
-        
+
         User sameEmailUser = new User(
                 1,
                 "Updated Name",
@@ -177,7 +176,7 @@ class UserServiceTest {
                 "other@example.com",
                 null
         );
-        
+
         User missingUser = new User(
                 99,
                 "Updated",
@@ -188,7 +187,7 @@ class UserServiceTest {
         ChangePasswordRequestDTO wrongPasswordRequest = new ChangePasswordRequestDTO();
         wrongPasswordRequest.setCurrentPassword("wrongPassword");
         wrongPasswordRequest.setNewPassword("newPassword123");
-        
+
         ChangePasswordRequestDTO validPasswordRequest = new ChangePasswordRequestDTO();
         validPasswordRequest.setCurrentPassword("password123");
         validPasswordRequest.setNewPassword("newPassword123");
@@ -203,7 +202,7 @@ class UserServiceTest {
                 DuplicateResourceException.class,
                 () -> userService.updateUser(updatedUserWithDuplicateEmail)
         );
-        
+
         // Test missing user on update
         ResourceNotFoundException updateException = assertThrows(
                 ResourceNotFoundException.class,
@@ -217,7 +216,7 @@ class UserServiceTest {
                 () -> userService.changePassword(1, wrongPasswordRequest)
         );
         assertEquals("Current password is incorrect", passwordException.getMessage());
-        
+
         // Test password change for missing user
         assertThrows(
                 ResourceNotFoundException.class,
@@ -233,7 +232,11 @@ class UserServiceTest {
     void shouldDeleteUserOrThrowException_basedOnConditions() {
         when(userRepository.findById(1)).thenReturn(user);
         when(userRepository.findById(99)).thenReturn(null);
-        when(taskRepository.existsByUserId(1)).thenReturn(false).thenReturn(true);
+
+        when(taskExistenceChecker.hasTasksForUser(1))
+                .thenReturn(false)
+                .thenReturn(true);
+
         when(userRepository.deleteById(1)).thenReturn(true);
 
         // Test successful deletion when user has no tasks
@@ -246,6 +249,7 @@ class UserServiceTest {
                 IllegalStateException.class,
                 () -> userService.deleteUser(1)
         );
+
         assertEquals(
                 "Cannot delete user because tasks are assigned to them",
                 taskException.getMessage()
@@ -256,6 +260,7 @@ class UserServiceTest {
                 ResourceNotFoundException.class,
                 () -> userService.deleteUser(99)
         );
+
         assertEquals("User not found", notFoundException.getMessage());
     }
 }

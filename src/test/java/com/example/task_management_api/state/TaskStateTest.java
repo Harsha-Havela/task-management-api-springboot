@@ -11,11 +11,15 @@ import org.junit.jupiter.params.provider.CsvSource;
 import java.time.LocalDate;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.fail;
 
 /**
- * Tests for State Pattern implementation.
- * Consolidated to remove redundant transition tests while maintaining 100% coverage.
+ * Tests for State Pattern implementation with proper transition rules:
+ * - PENDING -> IN_PROGRESS only
+ * - IN_PROGRESS -> PENDING or COMPLETED
+ * - COMPLETED -> IN_PROGRESS only
+ * - Same status is always allowed (no-op)
  */
 class TaskStateTest {
 
@@ -24,16 +28,11 @@ class TaskStateTest {
     @ParameterizedTest
     @CsvSource({
             "PENDING, IN_PROGRESS, InProgressState",
-            "PENDING, COMPLETED, CompletedState",
-            "PENDING, PENDING, PendingState",
             "IN_PROGRESS, COMPLETED, CompletedState",
             "IN_PROGRESS, PENDING, PendingState",
-            "IN_PROGRESS, IN_PROGRESS, InProgressState",
-            "COMPLETED, IN_PROGRESS, InProgressState",
-            "COMPLETED, PENDING, PendingState",
-            "COMPLETED, COMPLETED, CompletedState"
+            "COMPLETED, IN_PROGRESS, InProgressState"
     })
-    void testStateTransitions(TaskStatus fromStatus, TaskStatus toStatus, String expectedStateClass) {
+    void testValidStateTransitions(TaskStatus fromStatus, TaskStatus toStatus, String expectedStateClass) {
         Task task = new Task(1, "Task", "Description", user,
                 fromStatus, TaskPriority.HIGH, LocalDate.now());
 
@@ -46,21 +45,57 @@ class TaskStateTest {
 
     @ParameterizedTest
     @CsvSource({
-            "PENDING, PENDING",
-            "PENDING, IN_PROGRESS",
-            "PENDING, COMPLETED",
-            "IN_PROGRESS, PENDING",
-            "IN_PROGRESS, IN_PROGRESS",
-            "IN_PROGRESS, COMPLETED",
-            "COMPLETED, PENDING",
-            "COMPLETED, IN_PROGRESS",
-            "COMPLETED, COMPLETED"
+            "PENDING, PENDING, PendingState",
+            "IN_PROGRESS, IN_PROGRESS, InProgressState",
+            "COMPLETED, COMPLETED, CompletedState"
     })
-    void testAllTransitionsAreAllowed(TaskStatus fromStatus, TaskStatus toStatus) {
+    void testSameStatusIsNoOp(TaskStatus status, TaskStatus toStatus, String expectedStateClass) {
+        Task task = new Task(1, "Task", "Description", user,
+                status, TaskPriority.HIGH, LocalDate.now());
+
+        TaskStatus originalStatus = task.getStatus();
+        
+        assertThat(task.canTransitionTo(toStatus)).isTrue();
+        task.transitionTo(toStatus);
+
+        // Status remains unchanged (no-op)
+        assertThat(task.getStatus()).isEqualTo(originalStatus);
+        assertThat(task.getTaskState().getClass().getSimpleName()).isEqualTo(expectedStateClass);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "PENDING, COMPLETED",
+            "COMPLETED, PENDING"
+    })
+    void testInvalidTransitionsAreRejected(TaskStatus fromStatus, TaskStatus toStatus) {
         Task task = new Task(1, "Task", "Description", user,
                 fromStatus, TaskPriority.HIGH, LocalDate.now());
 
-        assertThat(task.canTransitionTo(toStatus)).isTrue();
+        assertThat(task.canTransitionTo(toStatus)).isFalse();
+        
+        assertThatThrownBy(() -> task.transitionTo(toStatus))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Invalid transition from " + fromStatus + " to " + toStatus);
+    }
+
+    @Test
+    void testStatusRemainsUnchangedAfterRejectedTransition() {
+        Task task = new Task(1, "Task", "Description", user,
+                TaskStatus.PENDING, TaskPriority.HIGH, LocalDate.now());
+
+        TaskStatus originalStatus = task.getStatus();
+        
+        try {
+            task.transitionTo(TaskStatus.COMPLETED);
+            fail("Should have thrown IllegalStateException");
+        } catch (IllegalStateException e) {
+            // Expected
+        }
+
+        // Status should remain unchanged
+        assertThat(task.getStatus()).isEqualTo(originalStatus);
+        assertThat(task.getTaskState()).isInstanceOf(PendingState.class);
     }
 
     @Test
@@ -123,5 +158,74 @@ class TaskStateTest {
             assertThat(e.getCause()).isInstanceOf(UnsupportedOperationException.class);
             assertThat(e.getCause().getMessage()).isEqualTo("Utility class");
         }
+    }
+
+    @Test
+    void testPendingStateAllowedTransitions() {
+        Task task = new Task(1, "Task", "Description", user,
+                TaskStatus.PENDING, TaskPriority.HIGH, LocalDate.now());
+
+        // Allowed
+        assertThat(task.canTransitionTo(TaskStatus.PENDING)).isTrue();
+        assertThat(task.canTransitionTo(TaskStatus.IN_PROGRESS)).isTrue();
+        
+        // Not allowed
+        assertThat(task.canTransitionTo(TaskStatus.COMPLETED)).isFalse();
+    }
+
+    @Test
+    void testInProgressStateAllowedTransitions() {
+        Task task = new Task(1, "Task", "Description", user,
+                TaskStatus.IN_PROGRESS, TaskPriority.HIGH, LocalDate.now());
+
+        // All transitions allowed from IN_PROGRESS
+        assertThat(task.canTransitionTo(TaskStatus.PENDING)).isTrue();
+        assertThat(task.canTransitionTo(TaskStatus.IN_PROGRESS)).isTrue();
+        assertThat(task.canTransitionTo(TaskStatus.COMPLETED)).isTrue();
+    }
+
+    @Test
+    void testCompletedStateAllowedTransitions() {
+        Task task = new Task(1, "Task", "Description", user,
+                TaskStatus.COMPLETED, TaskPriority.HIGH, LocalDate.now());
+
+        // Allowed
+        assertThat(task.canTransitionTo(TaskStatus.COMPLETED)).isTrue();
+        assertThat(task.canTransitionTo(TaskStatus.IN_PROGRESS)).isTrue();
+        
+        // Not allowed
+        assertThat(task.canTransitionTo(TaskStatus.PENDING)).isFalse();
+    }
+
+    @Test
+    void testTransitionToNullThrowsException() {
+        Task task = new Task(1, "Task", "Description", user,
+                TaskStatus.IN_PROGRESS, TaskPriority.HIGH, LocalDate.now());
+
+        assertThat(task.canTransitionTo(null)).isFalse();
+        
+        assertThatThrownBy(() -> task.transitionTo(null))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Invalid transition from IN_PROGRESS to null");
+    }
+
+    @Test
+    void testPendingTransitionToNullThrowsException() {
+        Task task = new Task(1, "Task", "Description", user,
+                TaskStatus.PENDING, TaskPriority.HIGH, LocalDate.now());
+
+        assertThatThrownBy(() -> task.transitionTo(null))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Invalid transition from PENDING to null");
+    }
+
+    @Test
+    void testCompletedTransitionToNullThrowsException() {
+        Task task = new Task(1, "Task", "Description", user,
+                TaskStatus.COMPLETED, TaskPriority.HIGH, LocalDate.now());
+
+        assertThatThrownBy(() -> task.transitionTo(null))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Invalid transition from COMPLETED to null");
     }
 }

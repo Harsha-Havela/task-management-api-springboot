@@ -5,29 +5,43 @@ import com.example.task_management_api.model.TaskStatus;
 
 /**
  * State Pattern: Represents the IN_PROGRESS state.
- * Valid transitions: IN_PROGRESS -> COMPLETED, IN_PROGRESS -> PENDING (rollback), or IN_PROGRESS -> IN_PROGRESS (no change)
+ * Valid transitions: IN_PROGRESS -> PENDING (rollback) or IN_PROGRESS -> COMPLETED.
+ * Same status is allowed (no-op).
  */
 public class InProgressState implements TaskState {
     
     @Override
     public void transitionTo(Task task, TaskStatus newStatus) {
+        if (!canTransitionTo(newStatus)) {
+            throw new IllegalStateException(
+                    "Invalid transition from IN_PROGRESS to " + newStatus + 
+                    ". Only IN_PROGRESS -> PENDING or IN_PROGRESS -> COMPLETED is allowed."
+            );
+        }
+        
+        // If transitioning to same status, it's a no-op
+        if (newStatus == TaskStatus.IN_PROGRESS) {
+            return;
+        }
+        
         task.setStatus(newStatus);
         
         // Update the task's state object based on the new status
         if (newStatus == TaskStatus.PENDING) {
             task.setTaskState(new PendingState());
-        } else if (newStatus == TaskStatus.COMPLETED) {
+        } else {
+            // Must be COMPLETED (validated by canTransitionTo)
             task.setTaskState(new CompletedState());
         }
-        // If newStatus == IN_PROGRESS, state remains InProgressState (no change needed)
     }
     
     @Override
     public boolean canTransitionTo(TaskStatus newStatus) {
         // Allow staying in same state, completing, or rolling back to pending
+        // null is not allowed
         return newStatus == TaskStatus.IN_PROGRESS ||
                newStatus == TaskStatus.COMPLETED || 
-               newStatus == TaskStatus.PENDING; // Allow rollback
+               newStatus == TaskStatus.PENDING;
     }
     
     @Override

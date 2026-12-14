@@ -115,7 +115,7 @@ class TaskManagementApiIntegrationTest {
                 .andExpect(status().isNotFound());
 
         mockMvc.perform(delete("/api/users/{id}", userId))
-                .andExpect(status().isOk());
+                .andExpect(status().isNoContent());
     }
 
     @Test
