@@ -39,12 +39,18 @@ class UserControllerTest {
     @Test
     void createUser_shouldReturnCreatedUser() throws Exception {
 
-        User user = new User(1, "Harsha", "harsha@example.com", "hash");
+        User inputUser = new User();
+        inputUser.setName("Harsha");
+        inputUser.setEmail("harsha@example.com");
+        inputUser.setPasswordHash("Harsha@123");
+
+        User savedUser = new User(1, "Harsha", "harsha@example.com", "hash");
         UserResponseDTO response =
                 new UserResponseDTO(1, "Harsha", "harsha@example.com");
 
-        when(userService.createUser(any(User.class))).thenReturn(user);
-        when(userMapper.toResponseDTO(user)).thenReturn(response);
+        when(userMapper.toEntity(any())).thenReturn(inputUser);
+        when(userService.createUser(any(User.class))).thenReturn(savedUser);
+        when(userMapper.toResponseDTO(savedUser)).thenReturn(response);
 
         mockMvc.perform(post("/api/users")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -123,13 +129,16 @@ class UserControllerTest {
     @Test
     void updateUser_shouldReturnUpdatedUser() throws Exception {
 
-        User user = new User(1, "Updated", "updated@example.com", "hash");
+        User existingUser = new User(1, "Old", "old@example.com", "hash");
+        User updatedUser = new User(1, "Updated", "updated@example.com", "hash");
+        UserResponseDTO response = new UserResponseDTO(
+                1, "Updated", "updated@example.com"
+        );
 
-        when(userService.updateUser(any(User.class))).thenReturn(user);
-        when(userMapper.toResponseDTO(user))
-                .thenReturn(new UserResponseDTO(
-                        1, "Updated", "updated@example.com"
-                ));
+        when(userService.getUserById(1)).thenReturn(existingUser);
+        when(userMapper.updateEntity(any(User.class), any())).thenReturn(updatedUser);
+        when(userService.updateUser(any(User.class))).thenReturn(updatedUser);
+        when(userMapper.toResponseDTO(updatedUser)).thenReturn(response);
 
         mockMvc.perform(put("/api/users/1")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -191,14 +200,12 @@ class UserControllerTest {
     }
 
     @Test
-    void deleteUser_shouldReturnSuccessMessage() throws Exception {
+    void deleteUser_shouldReturnNoContent() throws Exception {
 
         when(userService.deleteUser(1)).thenReturn(true);
 
         mockMvc.perform(delete("/api/users/1"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message")
-                        .value("User with ID 1 deleted successfully"));
+                .andExpect(status().isNoContent());
     }
 
     @Test

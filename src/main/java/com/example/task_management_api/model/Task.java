@@ -7,7 +7,19 @@ import java.time.LocalDate;
 
 // Represents a task stored in the database
 @Entity
-@Table(name = "tasks")
+@Table(
+        name = "tasks",
+        indexes = {
+                @Index(
+                        name = "idx_tasks_user_status",
+                        columnList = "user_id, status"
+                ),
+                @Index(
+                        name = "idx_tasks_user_priority",
+                        columnList = "user_id, priority"
+                )
+        }
+)
 public class Task {
 
     @Id

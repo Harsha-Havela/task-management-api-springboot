@@ -93,12 +93,22 @@ class TaskTest {
 
     @Test
     void shouldThrowExceptionForInvalidTransition() {
-        // All transitions are now allowed to preserve existing update behavior
-        // The State Pattern is used for state management but doesn't enforce restrictions
-        assertTrue(task.canTransitionTo(TaskStatus.PENDING));
+        // State Pattern enforces proper transition rules
+        // PENDING can only transition to IN_PROGRESS, not COMPLETED
         
-        // This should not throw an exception
-        assertDoesNotThrow(() -> task.transitionTo(TaskStatus.PENDING));
+        // Verify canTransitionTo correctly identifies invalid transition
+        assertFalse(task.canTransitionTo(TaskStatus.COMPLETED));
+        
+        // Verify attempting invalid transition throws exception
+        IllegalStateException exception = assertThrows(
+            IllegalStateException.class,
+            () -> task.transitionTo(TaskStatus.COMPLETED)
+        );
+        
+        // Verify exception message contains transition details
+        assertTrue(exception.getMessage().contains("Invalid transition from PENDING to COMPLETED"));
+        
+        // Verify status remains unchanged after rejected transition
         assertEquals(TaskStatus.PENDING, task.getStatus());
     }
 
@@ -107,5 +117,58 @@ class TaskTest {
         task.setStatus(TaskStatus.COMPLETED);
         assertEquals(TaskStatus.COMPLETED, task.getStatus());
         assertNotNull(task.getTaskState());
+    }
+
+    @Test
+    void shouldAllowSameStatusTransition() {
+        // Transitioning to the same status should be a no-op (allowed but does nothing)
+        assertTrue(task.canTransitionTo(TaskStatus.PENDING));
+        assertDoesNotThrow(() -> task.transitionTo(TaskStatus.PENDING));
+        assertEquals(TaskStatus.PENDING, task.getStatus());
+    }
+
+    @Test
+    void shouldRejectCompletedToPendingTransition() {
+        // First, transition to COMPLETED state
+        task.transitionTo(TaskStatus.IN_PROGRESS);
+        task.transitionTo(TaskStatus.COMPLETED);
+        
+        // Now try invalid transition: COMPLETED → PENDING
+        assertFalse(task.canTransitionTo(TaskStatus.PENDING));
+        
+        IllegalStateException exception = assertThrows(
+            IllegalStateException.class,
+            () -> task.transitionTo(TaskStatus.PENDING)
+        );
+        
+        assertTrue(exception.getMessage().contains("Invalid transition from COMPLETED to PENDING"));
+        assertEquals(TaskStatus.COMPLETED, task.getStatus());
+    }
+
+    @Test
+    void shouldAllowCompletedToInProgressTransition() {
+        // Transition to COMPLETED
+        task.transitionTo(TaskStatus.IN_PROGRESS);
+        task.transitionTo(TaskStatus.COMPLETED);
+        
+        // COMPLETED → IN_PROGRESS is allowed (reopen task)
+        assertTrue(task.canTransitionTo(TaskStatus.IN_PROGRESS));
+        assertDoesNotThrow(() -> task.transitionTo(TaskStatus.IN_PROGRESS));
+        assertEquals(TaskStatus.IN_PROGRESS, task.getStatus());
+    }
+
+    @Test
+    void shouldAllowInProgressToAnyValidStatus() {
+        // Transition to IN_PROGRESS
+        task.transitionTo(TaskStatus.IN_PROGRESS);
+        
+        // IN_PROGRESS can go to PENDING (rollback)
+        assertTrue(task.canTransitionTo(TaskStatus.PENDING));
+        
+        // IN_PROGRESS can stay IN_PROGRESS
+        assertTrue(task.canTransitionTo(TaskStatus.IN_PROGRESS));
+        
+        // IN_PROGRESS can go to COMPLETED
+        assertTrue(task.canTransitionTo(TaskStatus.COMPLETED));
     }
 }
