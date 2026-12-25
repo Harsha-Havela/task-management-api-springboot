@@ -5,6 +5,7 @@ import com.example.task_management_api.model.TaskPriority;
 import com.example.task_management_api.model.TaskStatus;
 import com.example.task_management_api.specification.TaskSpecifications;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Repository;
 
 import java.util.HashMap;
@@ -51,6 +52,27 @@ public class TaskRepository {
     public Task findById(int userId, int taskId) {
         return taskJpaRepository.findByUser_IdAndId(userId, taskId)
                 .orElse(null);
+    }
+
+    public Task findById(int taskId) {
+        return taskJpaRepository.findById(taskId).orElse(null);
+    }
+
+    public List<Task> findPage(TaskStatus status, Integer afterId, int size) {
+        PageRequest page = PageRequest.of(0, size);
+        if (status == null) {
+            return afterId == null
+                    ? taskJpaRepository.findAllByOrderByIdDesc(page)
+                    : taskJpaRepository.findByIdLessThanOrderByIdDesc(afterId, page);
+        }
+        return afterId == null
+                ? taskJpaRepository.findByStatusOrderByIdDesc(status, page)
+                : taskJpaRepository.findByStatusAndIdLessThanOrderByIdDesc(
+                        status, afterId, page);
+    }
+
+    public long countByUserId(int userId) {
+        return taskJpaRepository.countByUser_Id(userId);
     }
 
     // Specification Pattern: Filter by status using reusable specification

@@ -1,0 +1,450 @@
+{
+	"info": {
+		"name": "Day 1 - Complete CRUD (2 Users)",
+		"description": "Full CRUD operations for 2 users with proper authentication. Users can only manage their own tasks.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"variable": [
+		{"key": "user1_id", "value": ""},
+		{"key": "user1_token", "value": ""},
+		{"key": "user1_task_id", "value": ""},
+		{"key": "user2_id", "value": ""},
+		{"key": "user2_token", "value": ""},
+		{"key": "user2_task_id", "value": ""}
+	],
+	"item": [
+		{
+			"name": "1. Setup - Register Users",
+			"item": [
+				{
+					"name": "Register User 1",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 201) {",
+									"    const response = pm.response.json();",
+									"    pm.collectionVariables.set('user1_id', response.id);",
+									"    console.log('User 1 ID:', response.id);",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"auth": {"type": "noauth"},
+						"method": "POST",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Alice Smith\",\n  \"email\": \"alice@example.com\",\n  \"password\": \"Alice@Pass123\"\n}"
+						},
+						"url": "http://localhost:8080/api/users",
+						"description": "Register first user (Alice)"
+					}
+				},
+				{
+					"name": "Register User 2",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 201) {",
+									"    const response = pm.response.json();",
+									"    pm.collectionVariables.set('user2_id', response.id);",
+									"    console.log('User 2 ID:', response.id);",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"auth": {"type": "noauth"},
+						"method": "POST",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Bob Johnson\",\n  \"email\": \"bob@example.com\",\n  \"password\": \"Bob@Pass456\"\n}"
+						},
+						"url": "http://localhost:8080/api/users",
+						"description": "Register second user (Bob)"
+					}
+				}
+			]
+		},
+		{
+			"name": "2. Login Users",
+			"item": [
+				{
+					"name": "Login User 1 (Alice)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 200) {",
+									"    const response = pm.response.json();",
+									"    pm.collectionVariables.set('user1_token', response.accessToken);",
+									"    console.log('User 1 Token saved');",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"auth": {"type": "noauth"},
+						"method": "POST",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"username\": \"alice@example.com\",\n  \"password\": \"Alice@Pass123\"\n}"
+						},
+						"url": "http://localhost:8080/api/auth/login",
+						"description": "Login as Alice and save JWT token"
+					}
+				},
+				{
+					"name": "Login User 2 (Bob)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 200) {",
+									"    const response = pm.response.json();",
+									"    pm.collectionVariables.set('user2_token', response.accessToken);",
+									"    console.log('User 2 Token saved');",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"auth": {"type": "noauth"},
+						"method": "POST",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"username\": \"bob@example.com\",\n  \"password\": \"Bob@Pass456\"\n}"
+						},
+						"url": "http://localhost:8080/api/auth/login",
+						"description": "Login as Bob and save JWT token"
+					}
+				}
+			]
+		},
+		{
+			"name": "3. User 1 (Alice) - CRUD Operations",
+			"item": [
+				{
+					"name": "Create Task for User 1",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 201) {",
+									"    const response = pm.response.json();",
+									"    pm.collectionVariables.set('user1_task_id', response.id);",
+									"    console.log('User 1 Task ID:', response.id);",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [{"key": "token", "value": "{{user1_token}}", "type": "string"}]
+						},
+						"method": "POST",
+						"header": [
+							{"key": "Content-Type", "value": "application/json"},
+							{"key": "Idempotency-Key", "value": "11111111-1111-1111-1111-111111111111"}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"title\": \"Alice's First Task\",\n  \"description\": \"Complete project documentation\",\n  \"status\": \"PENDING\",\n  \"userId\": 999,\n  \"priority\": \"HIGH\",\n  \"dueDate\": \"2027-12-31\"\n}"
+						},
+						"url": "http://localhost:8080/api/tasks",
+						"description": "Create task for User 1. Note: userId in body is IGNORED - task belongs to authenticated user (Alice)"
+					}
+				},
+				{
+					"name": "Get User 1 Task by ID",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [{"key": "token", "value": "{{user1_token}}", "type": "string"}]
+						},
+						"method": "GET",
+						"header": [],
+						"url": "http://localhost:8080/api/tasks/{{user1_task_id}}",
+						"description": "Get User 1's task. Returns 403 if trying to access another user's task."
+					}
+				},
+				{
+					"name": "Update User 1 Task",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [{"key": "token", "value": "{{user1_token}}", "type": "string"}]
+						},
+						"method": "PUT",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"title\": \"Alice's Updated Task\",\n  \"description\": \"Updated documentation - added API specs\",\n  \"status\": \"IN_PROGRESS\",\n  \"userId\": {{user1_id}},\n  \"priority\": \"MEDIUM\",\n  \"dueDate\": \"2027-12-31\"\n}"
+						},
+						"url": "http://localhost:8080/api/users/{{user1_id}}/tasks/{{user1_task_id}}",
+						"description": "Update User 1's task. Only the owner can update."
+					}
+				},
+				{
+					"name": "Get All Tasks for User 1",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [{"key": "token", "value": "{{user1_token}}", "type": "string"}]
+						},
+						"method": "GET",
+						"header": [],
+						"url": "http://localhost:8080/api/tasks/user/{{user1_id}}",
+						"description": "Get all tasks belonging to User 1"
+					}
+				},
+				{
+					"name": "Delete User 1 Task",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [{"key": "token", "value": "{{user1_token}}", "type": "string"}]
+						},
+						"method": "DELETE",
+						"header": [],
+						"url": "http://localhost:8080/api/users/{{user1_id}}/tasks/{{user1_task_id}}",
+						"description": "Delete User 1's task. Returns 204 No Content on success."
+					}
+				}
+			]
+		},
+		{
+			"name": "4. User 2 (Bob) - CRUD Operations",
+			"item": [
+				{
+					"name": "Create Task for User 2",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 201) {",
+									"    const response = pm.response.json();",
+									"    pm.collectionVariables.set('user2_task_id', response.id);",
+									"    console.log('User 2 Task ID:', response.id);",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [{"key": "token", "value": "{{user2_token}}", "type": "string"}]
+						},
+						"method": "POST",
+						"header": [
+							{"key": "Content-Type", "value": "application/json"},
+							{"key": "Idempotency-Key", "value": "22222222-2222-2222-2222-222222222222"}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"title\": \"Bob's First Task\",\n  \"description\": \"Review pull requests\",\n  \"status\": \"PENDING\",\n  \"userId\": 999,\n  \"priority\": \"LOW\",\n  \"dueDate\": \"2027-11-30\"\n}"
+						},
+						"url": "http://localhost:8080/api/tasks",
+						"description": "Create task for User 2. Task automatically belongs to Bob (authenticated user)."
+					}
+				},
+				{
+					"name": "Get User 2 Task by ID",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [{"key": "token", "value": "{{user2_token}}", "type": "string"}]
+						},
+						"method": "GET",
+						"header": [],
+						"url": "http://localhost:8080/api/tasks/{{user2_task_id}}",
+						"description": "Get User 2's task"
+					}
+				},
+				{
+					"name": "Update User 2 Task",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [{"key": "token", "value": "{{user2_token}}", "type": "string"}]
+						},
+						"method": "PUT",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"title\": \"Bob's Updated Task\",\n  \"description\": \"Completed PR reviews, started testing\",\n  \"status\": \"COMPLETED\",\n  \"userId\": {{user2_id}},\n  \"priority\": \"LOW\",\n  \"dueDate\": \"2027-11-30\"\n}"
+						},
+						"url": "http://localhost:8080/api/users/{{user2_id}}/tasks/{{user2_task_id}}",
+						"description": "Update User 2's task"
+					}
+				},
+				{
+					"name": "Get All Tasks for User 2",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [{"key": "token", "value": "{{user2_token}}", "type": "string"}]
+						},
+						"method": "GET",
+						"header": [],
+						"url": "http://localhost:8080/api/tasks/user/{{user2_id}}",
+						"description": "Get all tasks belonging to User 2"
+					}
+				},
+				{
+					"name": "Delete User 2 Task",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [{"key": "token", "value": "{{user2_token}}", "type": "string"}]
+						},
+						"method": "DELETE",
+						"header": [],
+						"url": "http://localhost:8080/api/users/{{user2_id}}/tasks/{{user2_task_id}}",
+						"description": "Delete User 2's task"
+					}
+				}
+			]
+		},
+		{
+			"name": "5. Security Tests (Should FAIL)",
+			"item": [
+				{
+					"name": "User 1 Try Access User 2 Task (403)",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [{"key": "token", "value": "{{user1_token}}", "type": "string"}]
+						},
+						"method": "GET",
+						"header": [],
+						"url": "http://localhost:8080/api/tasks/{{user2_task_id}}",
+						"description": "Should return 403 FORBIDDEN - User 1 cannot access User 2's task"
+					}
+				},
+				{
+					"name": "User 2 Try Update User 1 Task (403)",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [{"key": "token", "value": "{{user2_token}}", "type": "string"}]
+						},
+						"method": "PUT",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"title\": \"Hacked by Bob\",\n  \"description\": \"This should fail\",\n  \"status\": \"COMPLETED\",\n  \"userId\": {{user1_id}},\n  \"priority\": \"HIGH\",\n  \"dueDate\": \"2027-12-31\"\n}"
+						},
+						"url": "http://localhost:8080/api/users/{{user1_id}}/tasks/{{user1_task_id}}",
+						"description": "Should return 403 FORBIDDEN - User 2 cannot update User 1's task"
+					}
+				},
+				{
+					"name": "User 1 Try Delete User 2 Task (403)",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [{"key": "token", "value": "{{user1_token}}", "type": "string"}]
+						},
+						"method": "DELETE",
+						"header": [],
+						"url": "http://localhost:8080/api/users/{{user2_id}}/tasks/{{user2_task_id}}",
+						"description": "Should return 403 FORBIDDEN - User 1 cannot delete User 2's task"
+					}
+				},
+				{
+					"name": "No Token - Unauthorized (401)",
+					"request": {
+						"auth": {"type": "noauth"},
+						"method": "GET",
+						"header": [],
+						"url": "http://localhost:8080/api/tasks/{{user1_task_id}}",
+						"description": "Should return 401 UNAUTHORIZED - No JWT token provided"
+					}
+				}
+			]
+		},
+		{
+			"name": "6. Additional CRUD Operations",
+			"item": [
+				{
+					"name": "Get Tasks by Status (PENDING)",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [{"key": "token", "value": "{{user1_token}}", "type": "string"}]
+						},
+						"method": "GET",
+						"header": [],
+						"url": "http://localhost:8080/api/tasks/status/PENDING",
+						"description": "Get all PENDING tasks"
+					}
+				},
+				{
+					"name": "Get Tasks by Priority (HIGH)",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [{"key": "token", "value": "{{user1_token}}", "type": "string"}]
+						},
+						"method": "GET",
+						"header": [],
+						"url": "http://localhost:8080/api/tasks/priority/HIGH",
+						"description": "Get all HIGH priority tasks"
+					}
+				},
+				{
+					"name": "Get User 1 Tasks by Status",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [{"key": "token", "value": "{{user1_token}}", "type": "string"}]
+						},
+						"method": "GET",
+						"header": [],
+						"url": "http://localhost:8080/api/tasks/user/{{user1_id}}/status/IN_PROGRESS",
+						"description": "Get User 1's IN_PROGRESS tasks"
+					}
+				},
+				{
+					"name": "Get User 2 Tasks by Priority",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [{"key": "token", "value": "{{user2_token}}", "type": "string"}]
+						},
+						"method": "GET",
+						"header": [],
+						"url": "http://localhost:8080/api/tasks/user/{{user2_id}}/priority/LOW",
+						"description": "Get User 2's LOW priority tasks"
+					}
+				}
+			]
+		}
+	]
+}

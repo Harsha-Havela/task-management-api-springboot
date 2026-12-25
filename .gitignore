@@ -35,6 +35,9 @@ build/
 # Environment variables
 .env
 
+# Private keys (never commit!)
+src/main/resources/keys/private_key.pem
+
 # Crash logs and replay files
 hs_err_pid*.log
 replay_pid*.log
