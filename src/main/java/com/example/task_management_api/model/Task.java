@@ -17,6 +17,10 @@ import java.time.LocalDate;
                 @Index(
                         name = "idx_tasks_user_priority",
                         columnList = "user_id, priority"
+                ),
+                @Index(
+                        name = "idx_tasks_status_id",
+                        columnList = "status, id"
                 )
         }
 )

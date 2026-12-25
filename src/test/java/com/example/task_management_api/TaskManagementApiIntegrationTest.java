@@ -44,6 +44,7 @@ class TaskManagementApiIntegrationTest {
         int userId = com.jayway.jsonpath.JsonPath.read(
                 userResponse, "$.id"
         );
+        String token = login("integration@example.com");
 
         String taskJson = """
                 {
@@ -57,6 +58,8 @@ class TaskManagementApiIntegrationTest {
                 """.formatted(userId);
 
         String taskResponse = mockMvc.perform(post("/api/tasks")
+                        .header("Authorization", "Bearer " + token)
+                        .header("Idempotency-Key", java.util.UUID.randomUUID().toString())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(taskJson))
                 .andExpect(status().isCreated())
@@ -70,19 +73,23 @@ class TaskManagementApiIntegrationTest {
         );
 
         mockMvc.perform(get("/api/users/{userId}/tasks/{taskId}",
-                        userId, taskId))
+                        userId, taskId)
+                        .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("Integration Task"));
 
-        mockMvc.perform(get("/api/tasks/user/{userId}", userId))
+        mockMvc.perform(get("/api/tasks/user/{userId}", userId)
+                        .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].title").value("Integration Task"));
 
-        mockMvc.perform(get("/api/tasks/status/PENDING"))
+        mockMvc.perform(get("/api/tasks/status/PENDING")
+                        .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].title").value("Integration Task"));
 
-        mockMvc.perform(get("/api/tasks/priority/HIGH"))
+        mockMvc.perform(get("/api/tasks/priority/HIGH")
+                        .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].title").value("Integration Task"));
 
@@ -99,6 +106,7 @@ class TaskManagementApiIntegrationTest {
 
         mockMvc.perform(put("/api/users/{userId}/tasks/{taskId}",
                         userId, taskId)
+                        .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(updatedTaskJson))
                 .andExpect(status().isOk())
@@ -107,14 +115,17 @@ class TaskManagementApiIntegrationTest {
                 .andExpect(jsonPath("$.status").value("IN_PROGRESS"));
 
         mockMvc.perform(delete("/api/users/{userId}/tasks/{taskId}",
-                        userId, taskId))
+                        userId, taskId)
+                        .header("Authorization", "Bearer " + token))
                 .andExpect(status().isNoContent());
 
         mockMvc.perform(get("/api/users/{userId}/tasks/{taskId}",
-                        userId, taskId))
+                        userId, taskId)
+                        .header("Authorization", "Bearer " + token))
                 .andExpect(status().isNotFound());
 
-        mockMvc.perform(delete("/api/users/{id}", userId))
+        mockMvc.perform(delete("/api/users/{id}", userId)
+                        .header("Authorization", "Bearer " + token))
                 .andExpect(status().isNoContent());
     }
 
@@ -163,6 +174,7 @@ class TaskManagementApiIntegrationTest {
         int userId = com.jayway.jsonpath.JsonPath.read(
                 userResponse, "$.id"
         );
+        String token = login("owner@example.com");
 
         String taskJson = """
                 {
@@ -176,17 +188,34 @@ class TaskManagementApiIntegrationTest {
                 """.formatted(userId);
 
         mockMvc.perform(post("/api/tasks")
+                        .header("Authorization", "Bearer " + token)
+                        .header("Idempotency-Key", java.util.UUID.randomUUID().toString())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(taskJson))
                 .andExpect(status().isCreated());
 
-        mockMvc.perform(delete("/api/users/{id}", userId))
+        mockMvc.perform(delete("/api/users/{id}", userId)
+                        .header("Authorization", "Bearer " + token))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value(
                         "Cannot delete user because tasks are assigned to them"
                 ));
 
-        mockMvc.perform(get("/api/users/{id}", userId))
+        mockMvc.perform(get("/api/users/{id}", userId)
+                        .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
+    }
+
+    private String login(String username) throws Exception {
+        String response = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"username":"%s","password":"Harsha@123"}
+                                """.formatted(username)))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        return com.jayway.jsonpath.JsonPath.read(response, "$.accessToken");
     }
 }

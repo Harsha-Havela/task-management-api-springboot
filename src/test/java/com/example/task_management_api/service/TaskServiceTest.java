@@ -265,6 +265,31 @@ class TaskServiceTest {
     }
 
     @Test
+void shouldThrowException_whenRepositoryUpdateReturnsNull() {
+    Task updatedTask = new Task(
+            1,
+            "Updated title",
+            "Updated description",
+            user,
+            TaskStatus.IN_PROGRESS,
+            TaskPriority.HIGH,
+            LocalDate.of(2026, 12, 20)
+    );
+
+    when(taskRepository.findById(1, 1)).thenReturn(task);
+    when(taskRepository.update(1, updatedTask)).thenReturn(null);
+
+    ResourceNotFoundException exception = assertThrows(
+            ResourceNotFoundException.class,
+            () -> taskService.updateTask(1, updatedTask, 1)
+    );
+
+    assertEquals("Task not found", exception.getMessage());
+
+    verify(taskRepository).update(1, updatedTask);
+}
+
+    @Test
     void shouldDeleteTask_whenTaskExists() {
         when(userService.getUserById(1)).thenReturn(user);
         when(taskRepository.findById(1, 1)).thenReturn(task);

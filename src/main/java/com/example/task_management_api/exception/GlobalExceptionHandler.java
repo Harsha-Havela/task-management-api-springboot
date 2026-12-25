@@ -1,4 +1,3 @@
-
 package com.example.task_management_api.exception;
 
 import com.example.task_management_api.model.TaskStatus;
@@ -8,6 +7,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.exc.InvalidFormatException;
 
 import java.util.HashMap;
@@ -17,7 +17,6 @@ import java.util.Map;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    // Handles validation errors and returns the corresponding field messages
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, String>> handleValidationErrors(
             MethodArgumentNotValidException exception) {
@@ -36,7 +35,6 @@ public class GlobalExceptionHandler {
             HttpMessageNotReadableException exception) {
 
         Map<String, String> error = new HashMap<>();
-
         Throwable cause = exception.getMostSpecificCause();
 
         if (cause instanceof InvalidFormatException invalidFormat
@@ -51,7 +49,19 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
     }
 
-    // Handles invalid application requests and returns a bad request response
+    // Preserves HTTP status from ResponseStatusException
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<Map<String, String>> handleResponseStatusException(
+            ResponseStatusException exception) {
+
+        Map<String, String> error = new HashMap<>();
+        error.put("error", exception.getReason() != null
+                ? exception.getReason()
+                : "Request failed");
+
+        return new ResponseEntity<>(error, exception.getStatusCode());
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, String>> handleIllegalArgument(
             IllegalArgumentException exception) {
@@ -62,7 +72,6 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
     }
 
-    // Handles requests for users or tasks that do not exist
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<Map<String, String>> handleResourceNotFound(
             ResourceNotFoundException exception) {
@@ -73,7 +82,6 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(error, HttpStatus.NOT_FOUND);
     }
 
-    // Handles attempts to create resources that already exist
     @ExceptionHandler(DuplicateResourceException.class)
     public ResponseEntity<Map<String, String>> handleDuplicateResource(
             DuplicateResourceException exception) {
@@ -84,7 +92,6 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(error, HttpStatus.CONFLICT);
     }
 
-    // Handles operations that conflict with the current resource state
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<Map<String, String>> handleIllegalState(
             IllegalStateException exception) {
@@ -95,7 +102,6 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(error, HttpStatus.CONFLICT);
     }
 
-    // Handles unexpected errors that occur during request processing
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, String>> handleGeneralException(
             Exception exception) {

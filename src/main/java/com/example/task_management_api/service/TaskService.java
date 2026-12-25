@@ -46,6 +46,14 @@ public class TaskService implements TaskExistenceChecker {
         return task;
     }
 
+    public Task getTaskById(int taskId) {
+        Task task = taskRepository.findById(taskId);
+        if (task == null) {
+            throw new ResourceNotFoundException("Task not found");
+        }
+        return task;
+    }
+
     public List<Task> getTasksByStatus(TaskStatus status) {
         return taskRepository.findByStatus(status);
     }
@@ -81,20 +89,26 @@ public class TaskService implements TaskExistenceChecker {
                 userId, status, priority);
     }
 
-    // Updates task details while preventing a change of ownership
-    public Task updateTask(int userId, Task task, int requestedUserId) {
-        Task existingTask = taskRepository.findById(userId, task.getId());
+// Updates task details while preventing a change of ownership
+public Task updateTask(int userId, Task task, int requestedUserId) {
+    Task existingTask = taskRepository.findById(userId, task.getId());
 
-        if (existingTask == null) {
-            throw new ResourceNotFoundException("Task not found");
-        }
-
-        if (existingTask.getUserId() != requestedUserId) {
-            throw new IllegalArgumentException("Cannot change task ownership");
-        }
-
-        return taskRepository.update(userId, task);
+    if (existingTask == null) {
+        throw new ResourceNotFoundException("Task not found");
     }
+
+    if (existingTask.getUserId() != requestedUserId) {
+        throw new IllegalArgumentException("Cannot change task ownership");
+    }
+
+    Task updatedTask = taskRepository.update(userId, task);
+
+    if (updatedTask == null) {
+        throw new ResourceNotFoundException("Task not found");
+    }
+
+    return updatedTask;
+}
 
     public void deleteTask(int userId, int taskId) {
         userService.getUserById(userId);

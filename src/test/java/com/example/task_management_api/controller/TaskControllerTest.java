@@ -1,6 +1,7 @@
 package com.example.task_management_api.controller;
 
 import com.example.task_management_api.dto.TaskResponseDTO;
+import com.example.task_management_api.dto.TaskPageResponseDTO;
 import com.example.task_management_api.exception.GlobalExceptionHandler;
 import com.example.task_management_api.mapper.TaskMapper;
 import com.example.task_management_api.model.Task;
@@ -8,11 +9,22 @@ import com.example.task_management_api.model.TaskPriority;
 import com.example.task_management_api.model.TaskStatus;
 import com.example.task_management_api.model.User;
 import com.example.task_management_api.service.TaskService;
+import com.example.task_management_api.service.IdempotentTaskCreationService;
+import com.example.task_management_api.service.TaskPaginationService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.AfterEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
+import org.springframework.web.method.support.HandlerMethodArgumentResolver;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -21,6 +33,7 @@ import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.List;
 
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -28,9 +41,17 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(TaskController.class)
-@Import(GlobalExceptionHandler.class)
+@Import({GlobalExceptionHandler.class, TaskControllerTest.JwtArgumentResolverConfiguration.class})
 @ActiveProfiles("test")
 class TaskControllerTest {
+
+    @TestConfiguration
+    static class JwtArgumentResolverConfiguration implements WebMvcConfigurer {
+        @Override
+        public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
+            resolvers.add(new AuthenticationPrincipalArgumentResolver());
+        }
+    }
 
     @Autowired
     private MockMvc mockMvc;
@@ -40,6 +61,12 @@ class TaskControllerTest {
 
     @MockitoBean
     private TaskMapper taskMapper;
+
+    @MockitoBean
+    private IdempotentTaskCreationService idempotentTaskCreationService;
+
+    @MockitoBean
+    private TaskPaginationService taskPaginationService;
 
     private Task createTask() {
         User user = new User(1, "Harsha", "harsha@example.com", "hash");
@@ -80,16 +107,33 @@ class TaskControllerTest {
                 """;
     }
 
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
+    }
+
+    private RequestPostProcessor authenticatedAsUser1() {
+        return request -> {
+            Jwt jwt = Jwt.withTokenValue("controller-test-token")
+                    .header("alg", "RS256")
+                    .subject("1")
+                    .build();
+            SecurityContextHolder.getContext()
+                    .setAuthentication(new JwtAuthenticationToken(jwt));
+            return request;
+        };
+    }
+
     @Test
     void createTask_shouldReturnCreatedTask() throws Exception {
 
         Task task = createTask();
 
-        when(taskMapper.toEntity(any())).thenReturn(task);
-        when(taskService.createTask(any(Task.class), eq(1))).thenReturn(task);
-        when(taskMapper.toResponseDTO(task)).thenReturn(createResponse());
+        when(idempotentTaskCreationService.create(anyString(), any()))
+                .thenReturn(createResponse());
 
         mockMvc.perform(post("/api/tasks")
+                        .header("Idempotency-Key", "11111111-1111-4111-8111-111111111111")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(validTaskJson()))
                 .andExpect(status().isCreated())
@@ -101,6 +145,7 @@ class TaskControllerTest {
     void createTask_shouldReturnBadRequestForMissingFields() throws Exception {
 
         mockMvc.perform(post("/api/tasks")
+                        .header("Idempotency-Key", "11111111-1111-4111-8111-111111111111")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -115,6 +160,7 @@ class TaskControllerTest {
     void createTask_shouldReturnBadRequestForInvalidStatus() throws Exception {
 
         mockMvc.perform(post("/api/tasks")
+                        .header("Idempotency-Key", "11111111-1111-4111-8111-111111111111")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -136,6 +182,7 @@ class TaskControllerTest {
     void createTask_shouldReturnBadRequestForInvalidDate() throws Exception {
 
         mockMvc.perform(post("/api/tasks")
+                        .header("Idempotency-Key", "11111111-1111-4111-8111-111111111111")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -163,22 +210,24 @@ class TaskControllerTest {
         userTasks.put(1L, task);
         grouped.put(1L, userTasks);
 
-        when(taskService.getAllTasks()).thenReturn(grouped);
-        when(taskMapper.toResponseDTO(task)).thenReturn(createResponse());
+        when(taskPaginationService.getPage(20, null, null))
+                .thenReturn(new TaskPageResponseDTO(List.of(createResponse()), null));
 
         mockMvc.perform(get("/api/tasks"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.1.1.title").value("Test Task"));
+                .andExpect(jsonPath("$.items[0].title").value("Test Task"))
+                .andExpect(jsonPath("$.nextCursor").value(org.hamcrest.Matchers.nullValue()));
     }
 
     @Test
     void getAllTasks_shouldReturnEmptyMap() throws Exception {
 
-        when(taskService.getAllTasks()).thenReturn(new HashMap<>());
+        when(taskPaginationService.getPage(20, null, null))
+                .thenReturn(new TaskPageResponseDTO(List.of(), null));
 
         mockMvc.perform(get("/api/tasks"))
                 .andExpect(status().isOk())
-                .andExpect(content().json("{}"));
+                .andExpect(content().json("{\"items\":[],\"nextCursor\":null}"));
     }
 
     @Test
@@ -186,7 +235,7 @@ class TaskControllerTest {
 
         Task task = createTask();
 
-        when(taskService.getTaskById(1, 1)).thenReturn(task);
+        when(taskService.getTaskById(1)).thenReturn(task);
         when(taskMapper.toResponseDTO(task)).thenReturn(createResponse());
 
         mockMvc.perform(get("/api/users/1/tasks/1"))
@@ -197,7 +246,7 @@ class TaskControllerTest {
     @Test
     void getTaskById_shouldReturnNotFound() throws Exception {
 
-        when(taskService.getTaskById(1, 99))
+        when(taskService.getTaskById(99))
                 .thenThrow(new com.example.task_management_api.exception.ResourceNotFoundException(
                         "Task not found"
                 ));
@@ -309,6 +358,7 @@ class TaskControllerTest {
         when(taskMapper.toResponseDTO(task)).thenReturn(createResponse());
 
         mockMvc.perform(put("/api/users/1/tasks/1")
+                        .with(authenticatedAsUser1())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(validTaskJson()))
                 .andExpect(status().isOk())
@@ -319,6 +369,7 @@ class TaskControllerTest {
     void updateTask_shouldReturnBadRequestForInvalidInput() throws Exception {
 
         mockMvc.perform(put("/api/users/1/tasks/1")
+                        .with(authenticatedAsUser1())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -334,7 +385,8 @@ class TaskControllerTest {
 
         doNothing().when(taskService).deleteTask(1, 1);
 
-        mockMvc.perform(delete("/api/users/1/tasks/1"))
+        mockMvc.perform(delete("/api/users/1/tasks/1")
+                        .with(authenticatedAsUser1()))
                 .andExpect(status().isNoContent());
 
         verify(taskService).deleteTask(1, 1);

@@ -1,20 +1,28 @@
+
 package com.example.task_management_api.controller;
 
 import com.example.task_management_api.dto.TaskRequestDTO;
+import com.example.task_management_api.dto.TaskPageResponseDTO;
 import com.example.task_management_api.dto.TaskResponseDTO;
+import com.example.task_management_api.exception.ResourceNotFoundException;
 import com.example.task_management_api.mapper.TaskMapper;
 import com.example.task_management_api.model.Task;
 import com.example.task_management_api.model.TaskStatus;
 import com.example.task_management_api.model.TaskPriority;
 import com.example.task_management_api.service.TaskService;
+import com.example.task_management_api.service.IdempotentTaskCreationService;
+import com.example.task_management_api.service.TaskPaginationService;
 import jakarta.validation.Valid;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
+import java.util.UUID;
 
 // Handles HTTP requests related to tasks
 @RestController
@@ -23,48 +31,55 @@ public class TaskController {
 
     private final TaskService taskService;
     private final TaskMapper taskMapper;
+    private final IdempotentTaskCreationService idempotentTaskCreationService;
+    private final TaskPaginationService taskPaginationService;
 
     // Constructor injection for TaskService and TaskMapper
-    public TaskController(TaskService taskService, TaskMapper taskMapper) {
+    public TaskController(TaskService taskService, TaskMapper taskMapper,
+                          IdempotentTaskCreationService idempotentTaskCreationService,
+                          TaskPaginationService taskPaginationService) {
         this.taskService = taskService;
         this.taskMapper = taskMapper;
+        this.idempotentTaskCreationService = idempotentTaskCreationService;
+        this.taskPaginationService = taskPaginationService;
     }
 
     // Creates a new task and returns its details
     @PostMapping("/tasks")
     public ResponseEntity<TaskResponseDTO> createTask(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestHeader(name = "Idempotency-Key", required = false) String key,
             @Valid @RequestBody TaskRequestDTO request) {
-
-        Task task = taskMapper.toEntity(request);
-        Task createdTask = taskService.createTask(task, request.getUserId());
-
+        
+        // Extract authenticated user ID from JWT token
+        int authenticatedUserId = Integer.parseInt(jwt.getSubject());
+        
+        // Security: userId in body MUST match JWT token
+        if (request.getUserId() != authenticatedUserId) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "You can only create tasks for yourself. Task userId must match your authentication.");
+        }
+        
+        if (key == null || key.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Idempotency-Key header is required");
+        }
+        try {
+            key = UUID.fromString(key).toString();
+        } catch (IllegalArgumentException exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Idempotency-Key must be a UUID");
+        }
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(taskMapper.toResponseDTO(createdTask));
+                .body(idempotentTaskCreationService.create(key, request));
     }
 
-    // Retrieves all tasks grouped by user ID
     @GetMapping("/tasks")
-    public Map<Long, Map<Long, TaskResponseDTO>> getAllTasks() {
-
-        Map<Long, Map<Long, TaskResponseDTO>> response = new HashMap<>();
-
-        Map<Long, Map<Long, Task>> tasks = taskService.getAllTasks();
-
-        for (Map.Entry<Long, Map<Long, Task>> userEntry : tasks.entrySet()) {
-
-            Map<Long, TaskResponseDTO> userTasks = new HashMap<>();
-
-            for (Map.Entry<Long, Task> taskEntry : userEntry.getValue().entrySet()) {
-                userTasks.put(
-                        taskEntry.getKey(),
-                        taskMapper.toResponseDTO(taskEntry.getValue())
-                );
-            }
-
-            response.put(userEntry.getKey(), userTasks);
-        }
-
-        return response;
+    public TaskPageResponseDTO getTasks(
+            @RequestParam(defaultValue = "20") int limit,
+            @RequestParam(required = false) String after,
+            @RequestParam(required = false) TaskStatus status) {
+        return taskPaginationService.getPage(limit, after, status);
     }
 
     // Retrieves a specific task using userId and taskId
@@ -73,7 +88,28 @@ public class TaskController {
             @PathVariable int userId,
             @PathVariable int taskId) {
 
-        Task task = taskService.getTaskById(userId, taskId);
+        Task task = taskService.getTaskById(taskId);
+        if (task.getUserId() != userId) {
+            throw new ResourceNotFoundException("Task not found");
+        }
+
+        return taskMapper.toResponseDTO(task);
+    }
+
+    @GetMapping("/tasks/{taskId}")
+    public TaskResponseDTO getTaskById(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable int taskId) {
+
+        int authenticatedUserId = Integer.parseInt(jwt.getSubject());
+        Task task = taskService.getTaskById(taskId);
+
+        if (task.getUserId() != authenticatedUserId) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "You cannot view another user's task"
+            );
+        }
 
         return taskMapper.toResponseDTO(task);
     }
@@ -149,30 +185,50 @@ public class TaskController {
         );
     }
 
-    // Updates an existing task and returns its details
+    // Updates a task only if it belongs to the authenticated user
     @PutMapping("/users/{userId}/tasks/{taskId}")
     public TaskResponseDTO updateTask(
+            @AuthenticationPrincipal Jwt jwt,
             @PathVariable int userId,
             @PathVariable int taskId,
             @Valid @RequestBody TaskRequestDTO request) {
+
+        int authenticatedUserId = Integer.parseInt(jwt.getSubject());
+
+        if (authenticatedUserId != userId) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "You cannot update another user's task"
+            );
+        }
 
         Task task = taskMapper.toEntity(request);
         task.setId(taskId);
 
         Task updatedTask = taskService.updateTask(
-                userId, task, request.getUserId()
+                userId, task, authenticatedUserId
         );
 
         return taskMapper.toResponseDTO(updatedTask);
     }
 
-    // Deletes a task using userId and taskId
+    // Deletes a task only if it belongs to the authenticated user
     @DeleteMapping("/users/{userId}/tasks/{taskId}")
     public ResponseEntity<Void> deleteTask(
+            @AuthenticationPrincipal Jwt jwt,
             @PathVariable int userId,
             @PathVariable int taskId) {
 
-        taskService.deleteTask(userId, taskId);
+        int authenticatedUserId = Integer.parseInt(jwt.getSubject());
+
+        if (authenticatedUserId != userId) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "You cannot delete another user's task"
+            );
+        }
+
+        taskService.deleteTask(authenticatedUserId, taskId);
 
         return ResponseEntity.noContent().build();
     }
