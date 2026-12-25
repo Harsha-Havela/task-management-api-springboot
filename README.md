@@ -153,7 +153,7 @@ Separates internal domain models from API contracts using Data Transfer Objects.
 | GET | `/api/users` | Get all users | 200 OK |
 | GET | `/api/users/{id}` | Get user by ID | 200 OK |
 | PUT | `/api/users/{id}` | Update user profile | 200 OK |
-| PUT | `/api/users/{id}/change-password` | Change password | 200 OK |
+| PATCH | `/api/users/{id}/change-password` | Change password | 200 OK |
 | DELETE | `/api/users/{id}` | Delete user | 200 OK |
 
 ### Task Management APIs
